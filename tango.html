@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universe 4: Alien Logic</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* --- 1. CORE THEME (ALIEN DYSTOPIA) --- */
+        :root {
+            --neon-cyan: #00f3ff;
+            --neon-purple: #bc13fe;
+            --neon-green: #00ff66;
+            --neon-red: #ff3333;
+            --glass-panel: rgba(10, 5, 20, 0.9);
+            --border-purple: #8a0ecc;
+            
+            /* Sizing */
+            --cell-size: 55px; 
+            --gap-size: 15px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            /* UPDATED BACKGROUND: Brighter Purple Glow in Center */
+            background: 
+                radial-gradient(circle at 50% 40%, rgba(130, 0, 200, 0.4) 0%, transparent 80%),
+                linear-gradient(to bottom, #150520 0%, #000 100%);
+            
+            color: var(--neon-cyan);
+            font-family: 'Share Tech Mono', monospace;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* --- 2. DEBRIS CANVAS --- */
+        #bg-canvas {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1; pointer-events: none;
+        }
+        
+        .vignette {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, transparent 70%, rgba(0, 0, 0, 0.95) 100%);
+            z-index: 0; pointer-events: none;
+        }
+
+        /* --- 3. HEADER BAR --- */
+        .header-bar {
+            width: 95%; max-width: 1400px; height: 80px;
+            background: rgba(20, 0, 40, 0.8);
+            border: 2px solid var(--border-purple);
+            box-shadow: 0 0 20px rgba(188, 19, 254, 0.15);
+            margin-bottom: 30px;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0 40px; z-index: 10;
+            backdrop-filter: blur(5px); border-radius: 4px;
+        }
+
+        .header-left { display: flex; align-items: center; gap: 20px; }
+        
+        .game-symbol {
+            font-size: 1.5rem; color: var(--neon-purple);
+            text-shadow: 0 0 10px var(--neon-purple);
+        }
+        .sun-icon {
+            width: 25px; height: 25px; background: var(--neon-purple);
+            border-radius: 50%; box-shadow: 0 0 15px var(--neon-purple);
+            display: inline-block;
+        }
+
+        .header-right { text-align: right; }
+
+        .timer-val { 
+            font-family: 'Orbitron'; font-size: 2.5rem; font-weight: bold; 
+            color: var(--neon-purple); text-shadow: 0 0 15px var(--neon-purple);
+        }
+        .timer-label { font-size: 0.8rem; color: #888; letter-spacing: 2px; }
+
+        /* --- 4. MAIN GAME LAYOUT --- */
+        .main-interface {
+            display: flex; align-items: flex-start; justify-content: center;
+            gap: 40px; width: 95%; max-width: 1400px; z-index: 10;
+        }
+
+        /* LEFT PANEL */
+        .info-panel {
+            width: 280px; background: var(--glass-panel);
+            border: 1px solid #333; border-left: 4px solid #555;
+            padding: 20px; backdrop-filter: blur(10px);
+        }
+        .panel-header {
+            font-family: 'Orbitron'; color: #aaa; font-size: 0.9rem; 
+            letter-spacing: 2px; border-bottom: 1px solid #333;
+            padding-bottom: 5px; margin-bottom: 15px;
+        }
+        .rules-list { font-size: 0.85rem; color: #ccc; line-height: 1.6; }
+        .rules-list li { margin-bottom: 8px; list-style: none; position: relative; padding-left: 15px; }
+        .rules-list li::before { content: '>'; position: absolute; left: 0; color: #666; }
+        
+        /* CENTER PANEL */
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(6, var(--cell-size));
+            /* Dynamic grid gap hack handled in JS render logic, CSS grid below is simplified for structure */
+            background: rgba(10, 5, 15, 0.95);
+            padding: 20px; border: 2px solid #333;
+            box-shadow: 0 0 60px rgba(0, 0, 0, 0.8); border-radius: 12px;
+            /* Override to match specific layout */
+            grid-template-columns: var(--cell-size) var(--gap-size) var(--cell-size) var(--gap-size) var(--cell-size) var(--gap-size) var(--cell-size) var(--gap-size) var(--cell-size) var(--gap-size) var(--cell-size);
+            grid-template-rows: var(--cell-size) var(--gap-size) var(--cell-size) var(--gap-size) var(--cell-size) var(--gap-size) var(--cell-size) var(--gap-size) var(--cell-size) var(--gap-size) var(--cell-size);
+        }
+
+        /* RIGHT PANEL */
+        .tools-panel { width: 200px; display: flex; flex-direction: column; gap: 20px; }
+
+        .hint-btn-wrapper { position: relative; width: 100%; height: 120px; }
+        .hint-btn {
+            width: 100%; height: 100%;
+            background: linear-gradient(135deg, rgba(30, 0, 40, 0.9), rgba(0, 0, 0, 0.9));
+            border: 2px solid var(--neon-purple); color: var(--neon-purple);
+            font-family: 'Orbitron'; font-size: 1.2rem; font-weight: bold;
+            cursor: pointer; position: relative; overflow: hidden;
+            transition: all 0.3s; box-shadow: 0 0 15px rgba(188, 19, 254, 0.1);
+            text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+        }
+        .hint-btn:hover:not(:disabled) {
+            background: rgba(60, 0, 80, 0.8);
+            box-shadow: 0 0 30px rgba(188, 19, 254, 0.4); transform: scale(1.02);
+        }
+        .hint-icon { font-size: 2rem; }
+        .hint-btn:disabled { opacity: 0.3; cursor: not-allowed; border-color: #333; color: #555; }
+        .cooldown-bar {
+            position: absolute; bottom: 0; left: 0; height: 5px; width: 0%;
+            background: var(--neon-purple); transition: width linear;
+        }
+
+        /* --- GRID CELLS --- */
+        .cell {
+            width: 100%; height: 100%;
+            background: #0a0a10; border: 1px solid #222;
+            cursor: pointer; position: relative;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 6px; z-index: 2; transition: 0.2s;
+        }
+        .cell:hover:not(.fixed) { background: #151520; border-color: #444; }
+        .cell.fixed { background: #050508; cursor: default; border-color: #222; }
+        .cell.hinted { border-color: var(--neon-purple); box-shadow: 0 0 10px rgba(188, 19, 254, 0.2); }
+        .cell.error { animation: shake 0.4s; border-color: var(--neon-red); }
+
+        @keyframes popIn { 0% { transform: scale(0.5); opacity: 0; } 60% { transform: scale(1.2); } 100% { transform: scale(1); opacity: 1; } }
+
+        .cell[data-val="1"]::after { /* ZORON */
+            content: ''; width: 60%; height: 60%; border-radius: 50%;
+            background: var(--neon-cyan); box-shadow: 0 0 15px var(--neon-cyan), inset 0 0 5px #fff;
+            animation: popIn 0.3s;
+        }
+        .cell[data-val="2"]::after { /* XELYN */
+            content: '☾'; font-size: 2.2rem; color: var(--neon-purple);
+            text-shadow: 0 0 15px var(--neon-purple); animation: popIn 0.3s;
+        }
+
+        /* Constraints */
+        .constraint { display: flex; align-items: center; justify-content: center; font-weight: 900; z-index: 1; line-height: 1; font-family: sans-serif; }
+        .constraint[data-type="="] { color: var(--neon-green); font-size: 1.4rem; letter-spacing: -2px; }
+        .constraint[data-type="x"] { color: var(--neon-red); font-size: 1rem; }
+
+        /* --- MODALS (Start & End) --- */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.95); z-index: 2000;
+            justify-content: center; align-items: center; flex-direction: column;
+            animation: fadeIn 0.5s;
+        }
+        .modal-content {
+            background: #0a0015; border: 2px solid var(--neon-purple); padding: 50px;
+            text-align: center; width: 90%; max-width: 550px;
+            box-shadow: 0 0 60px rgba(188, 19, 254, 0.3); position: relative; overflow: hidden;
+        }
+        /* Scanline effect for modal */
+        .modal-content::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(188, 19, 254, 0.03) 50%, transparent 50%);
+            background-size: 100% 4px; pointer-events: none;
+        }
+
+        .result-header { font-family: 'Orbitron'; font-size: 2rem; color: var(--neon-cyan); margin-bottom: 10px; text-shadow: 0 0 10px var(--neon-cyan); }
+        .code-display {
+            background: #0a0515; border: 1px dashed var(--neon-cyan); padding: 20px; margin: 30px 0;
+            font-size: 2.5rem; letter-spacing: 5px; color: #fff; font-weight: bold;
+            animation: textPulse 1.5s infinite alternate;
+        }
+        .next-btn {
+            background: var(--neon-purple); color: #fff; border: none; padding: 15px 40px;
+            font-family: 'Orbitron'; font-size: 1.2rem; font-weight: 900; cursor: pointer; transition: 0.3s;
+            clip-path: polygon(10% 0, 100% 0, 100% 70%, 90% 100%, 0 100%, 0 30%);
+            margin-top: 20px; text-transform: uppercase;
+        }
+        .next-btn:hover { background: #fff; color: #000; box-shadow: 0 0 30px var(--neon-cyan); transform: scale(1.05); }
+
+        /* --- GLITCH TEXT (FOR START POPUP) --- */
+        .glitch-text {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900; font-size: 3rem; color: #fff;
+            position: relative; text-transform: uppercase; margin-bottom: 20px;
+            text-shadow: 2px 2px var(--neon-purple);
+        }
+        .glitch-text::before, .glitch-text::after {
+            content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        }
+        .glitch-text::before {
+            left: 2px; text-shadow: -1px 0 var(--neon-cyan); background: #0a0015;
+            clip-path: inset(0 0 0 0); animation: glitch-1 2.5s infinite linear alternate-reverse;
+        }
+        .glitch-text::after {
+            left: -2px; text-shadow: -1px 0 var(--neon-purple); background: #0a0015;
+            clip-path: inset(0 0 0 0); animation: glitch-2 3s infinite linear alternate-reverse;
+        }
+
+        @keyframes glitch-1 { 0% { clip-path: inset(20% 0 80% 0); } 100% { clip-path: inset(10% 0 30% 0); } }
+        @keyframes glitch-2 { 0% { clip-path: inset(10% 0 60% 0); } 100% { clip-path: inset(80% 0 5% 0); } }
+
+        .instructions-list {
+            text-align: left; margin: 20px 0; color: #d0aaff; font-size: 1rem;
+            border-left: 2px solid var(--neon-purple); padding-left: 20px;
+        }
+        .instructions-list li { margin-bottom: 15px; list-style: none; }
+        .instruction-highlight { color: var(--neon-cyan); font-weight: bold; }
+
+        @keyframes textPulse { from { text-shadow: 0 0 10px #fff; } to { text-shadow: 0 0 20px var(--neon-cyan), 0 0 40px var(--neon-cyan); } }
+        @keyframes fadeIn { from {opacity: 0;} to {opacity: 1;} }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+        @media (max-width: 1100px) {
+            .main-interface { flex-direction: column; align-items: center; gap: 20px; }
+            .info-panel, .tools-panel { width: 100%; max-width: 500px; }
+        }
+        @media (max-width: 600px) {
+            .header-bar { height: auto; padding: 10px; flex-direction: column; gap: 10px; }
+            :root { --cell-size: 35px; --gap-size: 10px; }
+        }
+
+        /* --- UNIVERSAL FOOTER STYLES --- */
+        footer {
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            font-size: 0.8rem;
+            opacity: 0.7;
+            
+            /* Positioning */
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            z-index: 1000;
+            box-sizing: border-box; /* Crucial: Prevents width overflow */
+            
+            /* Optional: Fades the background slightly for readability */
+            background: linear-gradient(to top, #000 0%, transparent 100%);
+        }
+
+        .built-by {
+            color: #fff;
+            letter-spacing: 1px;
+        }
+
+        .socials {
+            display: flex;
+            align-items: center;
+        }
+
+        .socials span {
+            margin-right: 10px;
+            color: #fff;
+            font-size: 0.7rem;
+            letter-spacing: 1px;
+        }
+
+        .socials i {
+            font-size: 1.2rem;
+            color: #fff;
+            margin-left: 10px;
+            transition: 0.3s;
+            cursor: pointer;
+        }
+
+        /* HOVER EFFECT */
+        .socials i:hover {
+            /* Change this color to #ff6a00 for the Orange Theme pages */
+            color: #00ffff; 
+            transform: scale(1.2);
+            text-shadow: 0 0 10px currentColor;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+    <div class="vignette"></div>
+
+    <div class="header-bar">
+        <div class="header-left">
+            <span class="sun-icon"></span>
+            <span class="game-symbol">/</span>
+            <span class="game-symbol">☾</span>
+        </div>
+        <div class="header-right">
+            <div class="timer-label">TIME REMAINING</div>
+            <div class="timer-val" id="timer">05:00</div>
+        </div>
+    </div>
+
+    <div class="main-interface">
+        <div class="info-panel">
+            <div class="panel-header">PROTOCOL</div>
+            <ul class="rules-list">
+                <li>3 <span style="color:var(--neon-cyan)">Zoron</span> & 3 <span style="color:var(--neon-purple)">Xelyn</span> per row/col.</li>
+                <li>No 3 identical symbols in a row.</li>
+                <li><span style="color:var(--neon-green); font-weight:bold;">=</span> : Neighbors must match.</li>
+                <li><span style="color:var(--neon-red); font-weight:bold;">x</span> : Neighbors must differ.</li>
+            </ul>
+        </div>
+
+        <div class="grid-panel">
+            <div class="game-board" id="grid"></div>
+        </div>
+
+        <div class="tools-panel">
+            <div class="hint-btn-wrapper">
+                <button class="hint-btn" id="hint-btn" onclick="useHint()">
+                    <span class="hint-icon">👁</span>
+                    <span>ACTIVATE SCANNER</span>
+                    <div class="cooldown-bar" id="hint-bar"></div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="startModal" style="display: flex;">
+        <div class="modal-content">
+            <h1 class="glitch-text" data-text="ALIEN LOGIC">ALIEN LOGIC</h1>
+            <ul class="instructions-list">
+                <li><span class="instruction-highlight">OBJECTIVE:</span> Restore the celestial balance between Zoron (Sun) and Xelyn (Moon).</li>
+                <li><span class="instruction-highlight">CONTROLS:</span> Click empty cells to toggle between Sun, Moon, and Empty.</li>
+                <li><span class="instruction-highlight">CONSTRAINTS:</span> Observe the '=' (Match) and 'x' (Differ) indicators between cells.</li>
+                <li><span class="instruction-highlight">LIMIT:</span> 3 Suns and 3 Moons exactly per row and column.</li>
+            </ul>
+            <button class="next-btn" onclick="beginSequence()">INITIALIZE CONNECTION</button>
+        </div>
+    </div>
+
+    <div class="modal" id="endModal">
+        <div class="modal-content">
+            <div class="result-header">ACCESS GRANTED</div>
+            <p style="color:#aaa; letter-spacing: 1px;">NEURAL ALIGNMENT COMPLETE</p>
+            <div id="loading-msg" style="margin-top:20px; color: var(--neon-purple); display:none;">UPLOADING METRICS...</div>
+            <div id="win-content" style="display:none;">
+                <div class="code-display">1001000</div>
+                <button class="next-btn" onclick="window.location.href='tiles_intro.html'">ENTER PORTAL TO HOME</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <div class="built-by">SYSTEM ARCHITECT: DOT CLUB</div>
+        <div class="socials">
+            <span>COMMS LINK:</span>
+            <i class="fab fa-instagram"></i>
+            <i class="fab fa-linkedin"></i>
+        </div>
+    </footer>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+
+    <script>
+        const firebaseConfig = { apiKey: "AIzaSyAWZVrwf2Xw6zITpSMbAg_Eq3t6lCMl-W0", authDomain: "vyuh-fb895.firebaseapp.com", projectId: "vyuh-fb895", storageBucket: "vyuh-fb895.firebasestorage.app", messagingSenderId: "506695583246", appId: "1:506695583246:web:3998ad1468f5c48eb21e5f" };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        const validSolution = [[1,2,1,2,1,2],[2,1,2,1,2,1],[1,1,2,2,1,2],[2,2,1,1,2,1],[1,2,2,1,2,1],[2,1,1,2,1,2]];
+        const startingGrid = [[1,0,0,0,0,0],[0,0,0,0,0,0],[0,0,2,0,0,0],[0,0,0,0,0,0],[0,0,0,0,2,0],[2,0,0,0,0,0]];
+
+        function generateConstraints() {
+            const h = [], v = [];
+            for(let r=0; r<6; r++) {
+                let row = []; for(let c=0; c<5; c++) row.push(Math.random()>0.5 ? (validSolution[r][c]===validSolution[r][c+1]?"=":"x") : "");
+                h.push(row);
+            }
+            for(let r=0; r<5; r++) {
+                let row = []; for(let c=0; c<6; c++) row.push(Math.random()>0.5 ? (validSolution[r][c]===validSolution[r+1][c]?"=":"x") : "");
+                v.push(row);
+            }
+            return {h,v};
+        }
+        const autoConstraints = generateConstraints();
+
+        let currentGrid = JSON.parse(JSON.stringify(startingGrid));
+        let timerInterval, timeRemaining = 300, timeElapsed = 0, isGameActive = false, hintCooldown = false;
+
+        const gridEl = document.getElementById('grid'), timerEl = document.getElementById('timer'), hintBtn = document.getElementById('hint-btn'), hintBar = document.getElementById('hint-bar'), modal = document.getElementById('endModal'), winContent = document.getElementById('win-content'), loadingMsg = document.getElementById('loading-msg');
+        const startModal = document.getElementById('startModal');
+        const resultHeader = document.querySelector('.result-header');
+
+        function initGame() { 
+            renderFullGrid(); 
+            initDebris(); 
+        }
+
+        function beginSequence() {
+            startModal.style.display = 'none';
+            isGameActive = true;
+            startTimer();
+        }
+
+        function renderFullGrid() {
+            gridEl.innerHTML = '';
+            for(let displayR = 0; displayR < 11; displayR++) {
+                for(let displayC = 0; displayC < 11; displayC++) {
+                    const el = document.createElement('div');
+                    if(displayR % 2 === 0 && displayC % 2 === 0) {
+                        const r = displayR/2, c = displayC/2;
+                        el.classList.add('cell');
+                        if(currentGrid[r][c] !== 0) el.dataset.val = currentGrid[r][c];
+                        if(startingGrid[r][c] !== 0) el.classList.add('fixed');
+                        else el.addEventListener('click', () => handleCellClick(r, c, el));
+                        el.id = `cell-${r}-${c}`;
+                    } else if (displayR % 2 === 0 && displayC % 2 !== 0) {
+                        const r = displayR/2, cGap = Math.floor(displayC/2);
+                        const type = autoConstraints.h[r][cGap];
+                        el.classList.add('constraint'); if(type) { el.dataset.type = type; el.innerText = type; }
+                    } else if (displayR % 2 !== 0 && displayC % 2 === 0) {
+                        const rGap = Math.floor(displayR/2), c = displayC/2;
+                        const type = autoConstraints.v[rGap][c];
+                        el.classList.add('constraint'); if(type) { el.dataset.type = type; el.innerText = type; }
+                    }
+                    gridEl.appendChild(el);
+                }
+            }
+        }
+
+        function handleCellClick(r, c, cell) {
+            if(!isGameActive || cell.classList.contains('fixed')) return;
+            let val = currentGrid[r][c];
+            val = (val === 0) ? 1 : (val === 1) ? 2 : 0;
+            currentGrid[r][c] = val;
+            if(val === 0) delete cell.dataset.val; else cell.dataset.val = val;
+            cell.style.animation = 'none'; cell.offsetHeight; cell.style.animation = null;
+            if(val !== 0 && checkLocalConflict(r,c,val)) { cell.classList.add('error'); setTimeout(() => cell.classList.remove('error'), 400); }
+            if(isGridFull() && checkFullRules()) concludeGame("COMPLETED");
+        }
+
+        function isGridFull() { return currentGrid.every(r => r.every(c => c !== 0)); }
+        
+        function checkLocalConflict(r, c, val) {
+            if(c>=2 && currentGrid[r][c-1]==val && currentGrid[r][c-2]==val) return true;
+            if(c<=3 && currentGrid[r][c+1]==val && currentGrid[r][c+2]==val) return true;
+            if(c>0 && c<5 && currentGrid[r][c-1]==val && currentGrid[r][c+1]==val) return true;
+            if(r>=2 && currentGrid[r-1][c]==val && currentGrid[r-2][c]==val) return true;
+            if(r<=3 && currentGrid[r+1][c]==val && currentGrid[r+2][c]==val) return true;
+            if(r>0 && r<5 && currentGrid[r-1][c]==val && currentGrid[r+1][c]==val) return true;
+            return false;
+        }
+
+        function checkFullRules() {
+            for(let r=0; r<6; r++) for(let c=0; c<6; c++) if(currentGrid[r][c] !== validSolution[r][c]) return false;
+            return true;
+        }
+
+        function useHint() {
+            if(hintCooldown || !isGameActive) return;
+            let found = false;
+            for(let r=0; r<6; r++) { for(let c=0; c<6; c++) { if(currentGrid[r][c]!==0 && currentGrid[r][c]!==validSolution[r][c]) { applyHint(r,c); found=true; break; } } if(found) break; }
+            if(!found) {
+                let empty = []; for(let r=0; r<6; r++) for(let c=0; c<6; c++) if(currentGrid[r][c]===0) empty.push({r,c});
+                if(empty.length>0) { let rnd = empty[Math.floor(Math.random()*empty.length)]; applyHint(rnd.r, rnd.c); }
+            }
+            startCooldown();
+        }
+
+        function applyHint(r, c) {
+            currentGrid[r][c] = validSolution[r][c];
+            const cell = document.getElementById(`cell-${r}-${c}`);
+            if(cell) { cell.dataset.val = currentGrid[r][c]; cell.classList.add('fixed', 'hinted'); }
+            if(isGridFull() && checkFullRules()) concludeGame("COMPLETED");
+        }
+
+        function startCooldown() {
+            hintCooldown = true; hintBtn.disabled = true;
+            hintBar.style.width = '0%'; hintBar.style.transition = 'none'; void hintBar.offsetWidth;
+            hintBar.style.transition = 'width 30s linear'; hintBar.style.width = '100%';
+            setTimeout(() => { hintCooldown = false; hintBtn.disabled = false; }, 30000);
+        }
+
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                timeRemaining--; timeElapsed++;
+                timerEl.innerText = `${Math.floor(timeRemaining/60).toString().padStart(2,'0')}:${(timeRemaining%60).toString().padStart(2,'0')}`;
+                if(timeRemaining <= 0) { concludeGame("FAILED"); }
+            }, 1000);
+        }
+
+        async function concludeGame(status) {
+            if(!isGameActive) return; 
+            isGameActive = false; 
+            clearInterval(timerInterval);
+
+            // --- COUNT CORRECT CELLS ---
+            let correctCellsCount = 0;
+            for(let r=0; r<6; r++) {
+                for(let c=0; c<6; c++) {
+                    if(currentGrid[r][c] === validSolution[r][c]) {
+                        correctCellsCount++;
+                    }
+                }
+            }
+
+            modal.style.display = 'flex'; 
+            loadingMsg.style.display = 'block';
+            
+            if(status === "FAILED") {
+                resultHeader.innerText = "CONNECTION LOST";
+                resultHeader.style.color = "var(--neon-red)";
+            } else {
+                resultHeader.innerText = "ACCESS GRANTED";
+                resultHeader.style.color = "var(--neon-cyan)";
+            }
+
+            const teamDocId = localStorage.getItem('teamDocId');
+            
+            // Generate a fallback ID if localstorage is empty to avoid crashes during test
+            const finalDocId = teamDocId || `unknown_user_${Date.now()}`;
+
+            if(finalDocId) {
+                try { 
+                    await db.collection("users").doc(finalDocId).set({ 
+                        uni3_tango_status: status, 
+                        uni3_tango_time_taken: timeElapsed,
+                        uni3_tango_correct_cells: correctCellsCount, // Storing the count
+                        uni3_tango_completed_at: firebase.firestore.FieldValue.serverTimestamp() 
+                    }, { merge: true }); 
+                    
+                    loadingMsg.style.display = 'none'; 
+                    winContent.style.display = 'block'; 
+                } 
+                catch(e) { console.error(e); loadingMsg.innerText = "UPLOAD ERROR"; }
+            }
+        }
+
+        // --- DEBRIS ENGINE ---
+        function initDebris() {
+            const canvas = document.getElementById('bg-canvas'); const ctx = canvas.getContext('2d');
+            let w, h; function resize() { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; }
+            window.addEventListener('resize', resize); resize();
+            const debris = []; const count = 30;
+            for (let i = 0; i < count; i++) resetDebris({}, true);
+            function resetDebris(d, initial = false) {
+                d.x = Math.random() * w; d.y = initial ? Math.random() * h : h + 150;
+                d.depth = Math.random() * 0.8 + 0.1; d.speed = d.depth * 0.8; d.spinSpeed = (Math.random() - 0.5) * 0.01; d.angle = Math.random() * Math.PI * 2;
+                d.scale = d.depth * (Math.random() * 0.8 + 0.6); d.radius = Math.random() * 60 + 20; 
+                d.vertices = []; const points = Math.floor(Math.random() * 5) + 3; 
+                for (let i = 0; i < points; i++) { const r = d.radius * (0.5 + Math.random()); const a = (i / points) * Math.PI * 2 + Math.random() * 0.5; d.vertices.push({x: Math.cos(a) * r, y: Math.sin(a) * r}); }
+                if (initial) debris.push(d);
+            }
+            function drawDistortedShard(ctx, d) {
+                ctx.beginPath(); ctx.moveTo(d.vertices[0].x, d.vertices[0].y);
+                for (let i = 1; i < d.vertices.length; i++) ctx.lineTo(d.vertices[i].x, d.vertices[i].y);
+                ctx.closePath(); ctx.fillStyle = `rgba(10, 5, 20, ${d.depth * 0.8 + 0.2})`; ctx.fill();
+            }
+            function animate() {
+                ctx.clearRect(0, 0, w, h);
+                debris.forEach(d => {
+                    d.y -= d.speed; d.angle += d.spinSpeed; if (d.y < -200) resetDebris(d);
+                    ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.angle); ctx.scale(d.scale, d.scale);
+                    drawDistortedShard(ctx, d); ctx.restore();
+                });
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+        
+        initGame();
+    </script>
+</body>
+</html>

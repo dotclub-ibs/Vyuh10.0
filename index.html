@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jedi Conclave: Registration Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        /* --- RESET & CORE --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Orbitron', sans-serif;
+            background-color: #050510;
+            color: #fff;
+            height: 100vh;
+            overflow: hidden; 
+            display: flex;
+            flex-direction: column;
+            
+            /* Drifting Star Field */
+            background-image: 
+                radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 3px),
+                radial-gradient(white, rgba(255,255,255,.15) 1px, transparent 2px),
+                radial-gradient(white, rgba(255,255,255,.1) 2px, transparent 3px),
+                linear-gradient(to bottom, #020205 0%, #0a0a20 100%);
+            background-size: 550px 550px, 350px 350px, 250px 250px, 100% 100%;
+            animation: starDrift 60s linear infinite;
+        }
+
+        @keyframes starDrift {
+            from { background-position: 0 0, 0 0, 0 0, 0 0; }
+            to { background-position: 550px 550px, 350px 350px, 250px 250px, 0 0; }
+        }
+
+        /* --- HEADER --- */
+        header.header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 40px;
+            z-index: 10;
+        }
+
+        .logo { height: 60px; width: auto; object-fit: contain; }
+        .logo-placeholder { font-size: 0.9rem; color: #aaa; letter-spacing: 2px; }
+        .event-logo-container img { height: 80px; filter: drop-shadow(0 0 15px rgba(0,255,255,0.5)); }
+
+        /* --- LAYOUT --- */
+        .container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .registration-form {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-rows: auto auto auto;
+            gap: 20px;
+            width: 100%;
+            perspective: 1000px;
+        }
+
+        /* --- ANIMATED HUD BOXES --- */
+        .hud-box {
+            position: relative;
+            padding: 30px 20px;
+            background: rgba(2, 10, 20, 0.6); 
+            border: 1px solid rgba(0, 255, 255, 0.15);
+            backdrop-filter: blur(5px);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px);
+            
+            opacity: 0; 
+            animation: hudReveal 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards, hudFloat 6s ease-in-out infinite;
+        }
+
+        /* --- POSITIONING UPDATES --- */
+        
+        /* 1. TEAM NAME: Moved to Left (Col 1), Row 1 */
+        .area-name { 
+            grid-column: 1; 
+            grid-row: 1; 
+            align-self: flex-end; 
+            margin-bottom: -20px; 
+            animation-delay: 0.2s, 1.2s; /* Loads first */
+        }
+        
+        /* 2. TEAM NUMBER: Moved to Left (Col 1), Row 3 */
+        .area-number { 
+            grid-column: 1; 
+            grid-row: 3; 
+            align-self: flex-start; 
+            margin-top: -20px; 
+            animation-delay: 0.4s, 1.4s; /* Loads second */
+        }
+
+        /* 3. CENTER TEXT: Stays Center (Col 2) */
+        .area-center { 
+            grid-column: 2; 
+            grid-row: 2; 
+            border-color: rgba(0, 255, 255, 0.5); 
+            box-shadow: 0 0 20px rgba(0,255,255,0.1); 
+            animation-delay: 0.6s, 1.6s; 
+        }
+
+        /* 4. MAIL BOX: Moved to Right (Col 3), Row 2 */
+        .area-mail { 
+            grid-column: 3; 
+            grid-row: 2; 
+            align-self: center;
+            animation-delay: 0.8s, 1.8s; /* Loads last */
+        }
+        
+        @keyframes hudReveal {
+            0% { opacity: 0; transform: translateY(30px) scale(0.9); clip-path: inset(0 50% 0 50%); }
+            100% { opacity: 1; transform: translateY(0) scale(1); clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px); }
+        }
+
+        @keyframes hudFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* --- ANIMATED CORNER BRACKETS --- */
+        .hud-box::before, .hud-box::after {
+            content: ''; position: absolute; width: 0; height: 0;
+            border: 2px solid #00ffff; transition: 0.5s;
+        }
+        .hud-box::before { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+        .hud-box::after { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+
+        .hud-box:hover::before, .hud-box:hover::after { width: 30px; height: 30px; }
+        .hud-box.loaded::before, .hud-box.loaded::after { width: 20px; height: 20px; }
+
+        /* --- INPUT STYLES --- */
+        label {
+            font-size: 1rem; color: #00ffff; letter-spacing: 3px; margin-bottom: 10px;
+            text-shadow: 0 0 5px rgba(0,255,255,0.5);
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            border: none;
+            border-bottom: 2px solid rgba(0, 255, 255, 0.3);
+            color: #fff;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1.1rem;
+            text-align: center;
+            transition: 0.3s;
+            position: relative;
+        }
+
+        input:focus {
+            outline: none;
+            background: rgba(0, 255, 255, 0.1);
+            border-bottom: 2px solid #00ffff;
+            letter-spacing: 2px;
+            box-shadow: 0 5px 15px rgba(0, 255, 255, 0.2);
+        }
+
+        input::placeholder { color: rgba(255, 255, 255, 0.3); font-size: 0.8rem; font-family: 'Orbitron', sans-serif;}
+
+        /* --- CENTER TEXT GLITCH --- */
+        .center-text {
+            font-size: 1.2rem; line-height: 1.6; letter-spacing: 4px; font-weight: 700; color: #fff;
+            text-shadow: 2px 0 rgba(255,0,0,0.5), -2px 0 rgba(0,0,255,0.5);
+            animation: textFlicker 3s infinite;
+        }
+        @keyframes textFlicker {
+            0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% { opacity: 1; text-shadow: 0 0 10px #00ffff; }
+            20%, 24%, 55% { opacity: 0.5; text-shadow: none; }
+        }
+
+        /* --- BUTTON --- */
+        .area-button {
+            grid-column: 2; grid-row: 3;
+            display: flex; justify-content: center; align-items: center; 
+            margin-top: 70px; /* INCREASED MARGIN AS REQUESTED */
+            opacity: 0; animation: hudReveal 0.8s 1s forwards;
+        }
+
+        .cta-button {
+            background: rgba(0, 255, 255, 0.05);
+            border: 1px solid #00ffff;
+            color: #00ffff;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem; font-weight: 900;
+            padding: 15px 70px;
+            cursor: pointer;
+            text-transform: uppercase; letter-spacing: 5px;
+            clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+            transition: 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cta-button::before {
+            content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0,255,255,0.4), transparent);
+            transition: 0.5s;
+        }
+        .cta-button:hover::before { left: 100%; }
+        .cta-button:hover {
+            background: #00ffff; color: #000;
+            box-shadow: 0 0 30px #00ffff;
+        }
+
+        /* --- FOOTER & ERROR --- */
+        .error-message { grid-column: 1 / -1; grid-row: 4; color: #ff3333; text-align: center; height: 20px; font-weight: bold; }
+        
+        footer {
+            width: 100%; padding: 20px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 0.8rem; opacity: 0.7;
+        }
+        .socials i { font-size: 1.2rem; color: #fff; margin-left: 10px; transition: 0.3s; }
+        .socials i:hover { color: #00ffff; transform: scale(1.2); }
+
+        /* --- MOBILE --- */
+        @media (max-width: 900px) {
+            .registration-form { display: flex; flex-direction: column; gap: 30px; }
+            .hud-box { width: 100%; animation: hudReveal 0.8s forwards; }
+            .area-mail, .area-center, .area-name, .area-number, .area-button { animation-delay: 0s; }
+            .logo { height: 40px; }
+            .area-button { margin-top: 30px; } /* Reset margin for mobile */
+        }
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <div class="logo-placeholder">
+            <img src="https://i.postimg.cc/XqD2M1Hc/Dot-transparent.png" alt="DoT Club" class="logo">
+        </div>
+        <div class="event-logo-container">
+            <img src="https://i.postimg.cc/J0gQYD06/Vyuh-Transparent.png" alt="3I Atlas" class="logo">
+        </div>
+        <div class="logo-placeholder">
+            <img src="https://i.postimg.cc/tCMc8J8Y/IBS-TRansparent.png" alt="IBS" class="logo">
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="registration-panel" id="registration-panel">
+            <form id="registration-form" class="registration-form">
+                
+                <div class="hud-box area-name">
+                    <label for="teamName">TEAM NAME</label>
+                    <input type="text" id="teamName" name="teamName" required placeholder="ALPHA-1" autocomplete="off">
+                </div>
+
+                <div class="hud-box area-center">
+                    <div class="center-text">
+                        INITIATE<br>REGISTRATION<br>SEQUENCE
+                    </div>
+                </div>
+                
+                <div class="hud-box area-mail">
+                    <label for="email">ACCESS ID (MAIL)</label>
+                    <input type="email" id="email" name="email" required placeholder="OFFICER@FLEET.COM" autocomplete="off">
+                </div>
+
+                <div class="hud-box area-number">
+                    <label for="teamNumber">TEAM NUMBER</label>
+                    <input type="number" id="teamNumber" name="teamNumber" required min="1" max="100" placeholder="00" autocomplete="off">
+                </div>
+
+                <div id="error-message" class="error-message"></div>
+
+                <div class="area-button">
+                    <button type="submit" id="startButton" class="cta-button">
+                        ENGAGE
+                    </button>
+                </div>
+
+            </form>
+        </section>
+    </main>
+
+    <footer>
+        <div class="built-by">SYSTEM ARCHITECT: DOT CLUB</div>
+        <div class="socials">
+            <span>COMMS LINK:</span>
+            <i class="fab fa-instagram"></i>
+            <i class="fab fa-linkedin"></i>
+        </div>
+    </footer>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+    
+    <script>
+        // ===================================================
+        // FIREBASE CONFIGURATION & INITIALIZATION
+        // NOTE: REPLACE THE PLACEHOLDERS BELOW WITH YOUR ACTUAL FIREBASE PROJECT CONFIG
+        // ===================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyAWZVrwf2Xw6zITpSMbAg_Eq3t6lCMl-W0",
+            authDomain: "vyuh-fb895.firebaseapp.com",
+            projectId: "vyuh-fb895",
+            storageBucket: "vyuh-fb895.firebasestorage.app",
+            messagingSenderId: "506695583246",
+            appId: "1:506695583246:web:3998ad1468f5c48eb21e5f"
+        };
+
+        let db;
+        try {
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.firestore();
+            console.log("Firebase initialized successfully.");
+        } catch (error) {
+            console.error("Firebase Initialization Error:", error);
+            document.getElementById('error-message').innerText = 'System Error: Cannot connect to Galactic Database (Firebase). Check console for details.';
+        }
+
+        // ===================================================
+        // FIREBASE DATA RECORDING FUNCTION
+        // ===================================================
+
+        /**
+         * @function saveParticipantData
+         * Records initial team details and start time to the 'users' collection.
+         * Uses the teamName/teamNumber/Timestamp combination to generate a unique UID for tracking.
+         * @param {object} teamData - Object containing teamName, teamNumber, and email.
+         * @returns {string|null} The unique identifier (UID) if successful, otherwise null.
+         */
+        async function saveParticipantData(teamData) {
+            if (!db) {
+                console.error("Database connection failed. Aborting save.");
+                return null;
+            }
+
+            // 1. Generate a unique ID based on the team's data and current timestamp
+            const initialData = {
+                team_name: teamData.teamName,
+                team_no: parseInt(teamData.teamNumber), // Store as number
+                email_id: teamData.email,
+                enetr_time: firebase.firestore.FieldValue.serverTimestamp(), // Exact required field name
+            };
+            
+            // Use the teamName and the current client time for a unique UID.
+            const uniqueTeamUid = `${teamData.teamName.replace(/\s/g, '_')}_${Date.now()}`;
+
+            try {
+                // Save to the 'users' collection under the generated UID
+                await db.collection("users").doc(uniqueTeamUid).set(initialData);
+
+                // *** CRITICAL STEP FOR DATABASE MAPPING ***
+                // Store the UID in localStorage so subsequent pages (like un1.html) know who this user is.
+                localStorage.setItem('teamDocId', uniqueTeamUid);
+                
+                console.log("User data successfully written with UID:", uniqueTeamUid);
+                return uniqueTeamUid;
+
+            } catch (e) {
+                console.error("Error adding document: ", e);
+                document.getElementById('error-message').innerText = 'ERROR: Failed to save initial data to the database.';
+                return null;
+            }
+        }
+
+
+        // ===================================================
+        // REGISTRATION FORM LOGIC
+        // ===================================================
+
+        /**
+         * @function validateEmail
+         * Checks if the provided string is a valid email format.
+         * @param {string} email - The email string to validate.
+         * @returns {boolean} True if the email is valid, false otherwise.
+         */
+        function validateEmail(email) {
+            const re = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
+            return re.test(String(email).toLowerCase());
+        }
+
+        /**
+         * @function handleSubmit
+         * Handles form submission: validates, saves data, starts timer, and switches UI.
+         * @param {Event} e - The form submit event.
+         */
+        async function handleSubmit(e) {
+            e.preventDefault();
+
+            const button = document.getElementById('startButton');
+            const originalText = button.innerText;
+            button.innerText = "INITIALIZING...";
+            button.disabled = true;
+
+            const teamName = document.getElementById('teamName').value.trim();
+            const teamNumber = document.getElementById('teamNumber').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const errorMessage = document.getElementById('error-message');
+
+            // --- Validation ---
+            if (!validateEmail(email)) {
+                errorMessage.innerText = 'INVALID: Please enter a proper email format (e.g., user@domain.com).';
+                button.innerText = originalText;
+                button.disabled = false;
+                return;
+            }
+
+            errorMessage.innerText = ''; // Clear previous errors
+
+            const teamData = { teamName, teamNumber, email };
+
+            // --- Data Saving ---
+            const uid = await saveParticipantData(teamData);
+
+            // Ensure data was successfully saved before redirecting
+            if (uid) {
+                console.log("Registration successful. Redirecting to Universe 1...");
+                
+                // Add a small delay for visual effect
+                setTimeout(() => {
+                    window.location.href = "un1.html";
+                }, 800);
+            } else {
+                button.innerText = originalText;
+                button.disabled = false;
+            }
+        }
+
+        // ===================================================
+        // EVENT LISTENERS & ANIMATIONS
+        // ===================================================
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Attach the submission handler to the form
+            const form = document.getElementById('registration-form');
+            if (form) {
+                form.addEventListener('submit', handleSubmit);
+            }
+        });
+
+        // Animation Trigger for HUD boxes
+        window.addEventListener('load', () => {
+            const boxes = document.querySelectorAll('.hud-box');
+            boxes.forEach((box, index) => {
+                setTimeout(() => {
+                    box.classList.add('loaded');
+                }, 500 + (index * 200));
+            });
+        });
+    </script>
+</body>
+</html>

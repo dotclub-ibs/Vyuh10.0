@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfoCore: Data Retrieval</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* --- CORE STYLES --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            background-color: #020205;
+            color: #fff;
+            font-family: 'Share Tech Mono', monospace;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* --- BACKGROUND ANIMATION (Canvas) --- */
+        #bg-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            opacity: 0.6;
+        }
+
+        /* --- HUD HEADER --- */
+        .hud-header {
+            position: absolute;
+            top: 20px;
+            width: 90%;
+            max-width: 800px;
+            display: flex;
+            justify-content: space-between;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            color: #00ffff;
+            text-transform: uppercase;
+            border-bottom: 2px solid rgba(0, 255, 255, 0.5);
+            padding-bottom: 10px;
+            z-index: 10;
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+        }
+
+        /* --- TIMER BAR --- */
+        .timer-container {
+            position: absolute;
+            top: 70px;
+            width: 90%;
+            max-width: 800px;
+            height: 8px;
+            background: rgba(0, 20, 40, 0.8);
+            border: 1px solid #00ffff;
+            overflow: hidden;
+            z-index: 10;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.2);
+        }
+
+        .timer-bar {
+            height: 100%;
+            width: 100%;
+            background: #00ffff;
+            box-shadow: 0 0 15px #00ffff;
+            transition: width 1s linear;
+        }
+
+        /* --- QUESTION CONTAINER --- */
+        .quiz-container {
+            width: 90%;
+            max-width: 900px;
+            text-align: center;
+            position: relative;
+            z-index: 10;
+        }
+
+        .question-box {
+            background: rgba(0, 10, 20, 0.85);
+            border: 2px solid rgba(0, 255, 255, 0.6);
+            padding: 40px;
+            margin-bottom: 30px;
+            min-height: 180px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.2), inset 0 0 20px rgba(0, 255, 255, 0.1);
+            animation: boxPulse 4s infinite alternate;
+        }
+
+        @keyframes boxPulse {
+            0% { box-shadow: 0 0 15px rgba(0, 255, 255, 0.2); border-color: rgba(0, 255, 255, 0.4); }
+            100% { box-shadow: 0 0 30px rgba(0, 255, 255, 0.5); border-color: #00ffff; }
+        }
+
+        .question-box::before, .question-box::after {
+            content: ''; position: absolute; width: 15px; height: 15px; border: 3px solid #00ffff;
+            transition: 0.3s;
+        }
+        .question-box::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+        .question-box::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+
+        .question-text {
+            font-size: 1.6rem;
+            line-height: 1.4;
+            color: #fff;
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+            font-weight: bold;
+        }
+
+        /* --- 2x2 GRID OPTIONS --- */
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            width: 100%;
+        }
+
+        .option-btn {
+            background: rgba(0, 255, 255, 0.05);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            color: #00ffff;
+            padding: 20px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+            text-align: left;
+            display: flex;
+            align-items: center;
+        }
+
+        .option-btn:hover:not(.disabled) {
+            background: rgba(0, 255, 255, 0.2);
+            border-color: #00ffff;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.4);
+            transform: translateY(-3px) scale(1.02);
+        }
+
+        .option-btn::before {
+            content: attr(data-index);
+            font-weight: bold;
+            margin-right: 15px;
+            color: #fff;
+            font-size: 1.4rem;
+            text-shadow: 0 0 5px #00ffff;
+        }
+
+        .option-btn.correct { background: rgba(0, 255, 0, 0.25) !important; border-color: #00ff00 !important; color: #fff !important; box-shadow: 0 0 30px #00ff00 !important; }
+        .option-btn.wrong { background: rgba(255, 0, 85, 0.25) !important; border-color: #ff0055 !important; color: #fff !important; box-shadow: 0 0 30px #ff0055 !important; }
+        .disabled { pointer-events: none; opacity: 0.8; }
+
+        /* --- RESULTS LAYOUT (Flexbox) --- */
+        .results-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            text-align: left;
+        }
+
+        .score-section {
+            flex: 1;
+        }
+
+        /* --- CODE POP-UP STYLES --- */
+        .code-card {
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #00ff00;
+            padding: 20px 30px;
+            border-radius: 5px;
+            text-align: center;
+            transform: scale(1.1);
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.3);
+            animation: criticalPulse 1.5s infinite alternate;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .code-card::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to bottom, transparent, rgba(0, 255, 0, 0.1), transparent);
+            animation: scanline 2s linear infinite;
+        }
+
+        @keyframes criticalPulse {
+            0% { box-shadow: 0 0 20px rgba(0, 255, 0, 0.2); border-color: rgba(0, 255, 0, 0.5); }
+            100% { box-shadow: 0 0 50px rgba(0, 255, 0, 0.8); border-color: #00ff00; transform: scale(1.15); }
+        }
+
+        @keyframes scanline {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100%); }
+        }
+
+        .code-title {
+            color: #fff;
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        .code-value {
+            font-size: 2rem;
+            color: #00ff00;
+            font-family: 'Share Tech Mono', monospace;
+            letter-spacing: 4px;
+            text-shadow: 0 0 15px #00ff00;
+            font-weight: bold;
+        }
+
+        /* --- NEXT BUTTON --- */
+        .next-btn {
+            background: rgba(0, 255, 255, 0.1);
+            border: 2px solid #00ffff;
+            color: #00ffff;
+            padding: 15px 40px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 40px;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.2);
+            width: 100%;
+        }
+
+        .next-btn:hover {
+            background: #00ffff;
+            color: #000;
+            box-shadow: 0 0 30px #00ffff;
+        }
+
+        @media (max-width: 700px) {
+            .options-grid { grid-template-columns: 1fr; }
+            .results-container { flex-direction: column; text-align: center; gap: 30px; }
+            .code-card { width: 100%; }
+        }
+
+        /* --- UNIVERSAL FOOTER STYLES --- */
+        footer {
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            font-size: 0.8rem;
+            opacity: 0.7;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            z-index: 1000;
+            box-sizing: border-box;
+            background: linear-gradient(to top, #000 0%, transparent 100%);
+        }
+
+        .built-by {
+            color: #fff;
+            letter-spacing: 1px;
+        }
+
+        .socials {
+            display: flex;
+            align-items: center;
+        }
+
+        .socials span {
+            margin-right: 10px;
+            color: #fff;
+            font-size: 0.7rem;
+            letter-spacing: 1px;
+        }
+
+        .socials i {
+            font-size: 1.2rem;
+            color: #fff;
+            margin-left: 10px;
+            transition: 0.3s;
+            cursor: pointer;
+        }
+
+        .socials i:hover {
+            color: #00ffff; 
+            transform: scale(1.2);
+            text-shadow: 0 0 10px currentColor;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+
+    <div class="hud-header">
+        <span id="question-counter">NODE: 1 / 20</span>
+        <span>CODE RETRIEVED : <span style="color:#00ffff" id="status-text">ACTIVE</span></span>
+    </div>
+
+    <div class="timer-container">
+        <div id="timer-bar" class="timer-bar"></div>
+    </div>
+
+    <div class="quiz-container">
+        <div class="question-box">
+            <h2 id="question-text" class="question-text">Initializing Data Stream...</h2>
+        </div>
+
+        <div id="options-container" class="options-grid"></div>
+    </div>
+
+    <footer>
+        <div class="built-by">SYSTEM ARCHITECT: DOT CLUB</div>
+        <div class="socials">
+            <span>COMMS LINK:</span>
+            <i class="fab fa-instagram"></i>
+            <i class="fab fa-linkedin"></i>
+        </div>
+    </footer>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+
+    <script>
+        // --- 1. FIREBASE CONFIGURATION ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyAWZVrwf2Xw6zITpSMbAg_Eq3t6lCMl-W0",
+            authDomain: "vyuh-fb895.firebaseapp.com",
+            projectId: "vyuh-fb895",
+            storageBucket: "vyuh-fb895.firebasestorage.app",
+            messagingSenderId: "506695583246",
+            appId: "1:506695583246:web:3998ad1468f5c48eb21e5f"
+        };
+
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const db = firebase.firestore();
+
+        // --- 2. CANVAS ANIMATION ---
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let particles = [];
+
+        function resize() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * width; this.y = Math.random() * height;
+                this.vx = (Math.random() - 0.5) * 1; this.vy = (Math.random() - 0.5) * 1;
+                this.size = Math.random() * 2 + 1;
+            }
+            update() {
+                this.x += this.vx; this.y += this.vy;
+                if (this.x < 0 || this.x > width) this.vx *= -1;
+                if (this.y < 0 || this.y > height) this.vy *= -1;
+            }
+            draw() {
+                ctx.fillStyle = "rgba(0, 255, 255, 0.5)"; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+        function initParticles() { for (let i = 0; i < 50; i++) particles.push(new Particle()); }
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update(); particles[i].draw();
+                for (let j = i; j < particles.length; j++) {
+                    const dx = particles[i].x - particles[j].x; const dy = particles[i].y - particles[j].y;
+                    if (Math.sqrt(dx*dx + dy*dy) < 150) {
+                        ctx.strokeStyle = `rgba(0, 255, 255, 0.1)`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y); ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+        initParticles(); animate();
+
+        // --- 3. QUIZ LOGIC (20 QUESTIONS) ---
+        const questions = [
+            { question: "Which tool is commonly used to plan and track project schedules?", options: ["PERT Chart", "Gantt Chart", "Flowchart", "Pie Chart"], answer: 1 },
+            { question: "Which information system manages routine, day-to-day business transactions?", options: ["DSS", "MIS", "ERP", "Transaction Processing System"], answer: 3 },
+            { question: "Which strategic tool evaluates Strengths, Weaknesses, Opportunities, and Threats?", options: ["PESTLE", "BCG Matrix", "SWOT Analysis", "Porter’s Five Forces"], answer: 2 },
+            { question: "Which framework aligns organizational strategy, structure, and systems?", options: ["Porter’s Model", "Ansoff Matrix", "McKinsey 7S Framework", "Value Chain"], answer: 2 },
+            { question: "Which management function involves setting objectives and deciding actions in advance?", options: ["Organizing", "Staffing", "Controlling", "Planning"], answer: 3 },
+            { question: "Which technology enables systems to learn from data without being explicitly programmed?", options: ["Artificial Intelligence", "Machine Learning", "Automation", "Robotics"], answer: 1 },
+            { question: "Microsoft Excel is classified under which category of software?", options: ["System Software", "Utility Software", "Application Software", "Firmware"], answer: 2 },
+            { question: "Which management approach focuses on continuous improvement?", options: ["Six Sigma", "Kaizen", "TQM", "Lean"], answer: 1 },
+            { question: "Which organization is responsible for India’s space missions?", options: ["DRDO", "ISRO", "NASA", "CSIR"], answer: 1 },
+            { question: "Which rocket successfully carried Chandrayaan-3 to the Moon?", options: ["PSLV", "GSLV Mk II", "LVM3", "SSLV"], answer: 2 },
+            { question: "Which planet has the largest number of known moons?", options: ["Jupiter", "Saturn", "Uranus", "Neptune"], answer: 1 },
+            { question: "Which component of a rocket provides thrust?", options: ["Payload", "Guidance system", "Propulsion system", "Fairing"], answer: 2 },
+            { question: "Which gas is most abundant in the Sun?", options: ["Oxygen", "Helium", "Hydrogen", "Carbon"], answer: 2 },
+            { question: "Which mission was India’s first interplanetary mission?", options: ["Chandrayaan-1", "Chandrayaan-2", "Mangalyaan", "Aditya-L1"], answer: 2 },
+            { question: "Which instrument is used to observe distant objects in space?", options: ["Microscope", "Radar", "Telescope", "Spectrometer"], answer: 2 },
+            { question: "What does ISS stand for?", options: ["International Space Station", "Interstellar Satellite System", "Indian Space Shuttle", "Integrated Space System"], answer: 0 },
+            { question: "Which layer of Earth’s atmosphere do most satellites orbit in?", options: ["Troposphere", "Stratosphere", "Mesosphere", "Thermosphere"], answer: 3 },
+            { question: "Which planet is often called Earth’s twin due to similar size and mass?", options: ["Mars", "Venus", "Mercury", "Neptune"], answer: 1 },
+            { question: "What is the main function of a space station?", options: ["Launch rockets", "Study deep space", "Conduct experiments in microgravity", "Mine asteroids"], answer: 2 },
+            { question: "Which term describes a rocky object that enters Earth’s atmosphere and burns up?", options: ["Asteroid", "Comet", "Meteor", "Meteoroid"], answer: 2 }
+        ];
+
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let timeLeft = 30; 
+        let timerInterval;
+        let canClick = true;
+        let totalTimeTaken = 0; 
+        let questionStartTime; 
+
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const timerBar = document.getElementById('timer-bar');
+        const questionCounter = document.getElementById('question-counter');
+        const statusText = document.getElementById('status-text');
+
+        // Helper: Fisher-Yates Shuffle
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        window.onload = startGame;
+
+        function startGame() {
+            currentQuestionIndex = 0; 
+            score = 0; 
+            totalTimeTaken = 0;
+            // 1. Randomize the questions at start
+            shuffleArray(questions);
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            clearInterval(timerInterval); 
+            canClick = true; 
+            timeLeft = 30;
+            timerBar.style.width = "100%"; 
+            timerBar.style.backgroundColor = "#00ffff"; 
+            timerBar.style.boxShadow = "0 0 15px #00ffff";
+            
+            if (currentQuestionIndex >= questions.length) { endGame(); return; }
+
+            questionStartTime = Date.now();
+            const currentQ = questions[currentQuestionIndex];
+            
+            questionCounter.innerText = `NODE: ${currentQuestionIndex + 1} / ${questions.length}`;
+            questionText.innerText = currentQ.question;
+            
+            // Switch back to Grid for questions
+            optionsContainer.className = "options-grid";
+            optionsContainer.innerHTML = '';
+            
+            // 2. Prepare Options for Shuffling
+            // Map options to objects so we track which one is correct even after shuffling
+            let optionsWithStatus = currentQ.options.map((opt, index) => {
+                return {
+                    text: opt,
+                    isCorrect: index === currentQ.answer
+                };
+            });
+
+            // 3. Randomize Options
+            shuffleArray(optionsWithStatus);
+
+            const labels = ['A', 'B', 'C', 'D'];
+            
+            optionsWithStatus.forEach((optObj, index) => {
+                const button = document.createElement('button');
+                button.classList.add('option-btn');
+                
+                // Store correctness on the button element itself
+                if(optObj.isCorrect) {
+                    button.dataset.correct = "true";
+                }
+
+                button.setAttribute('data-index', labels[index]);
+                button.innerText = optObj.text;
+                
+                // Pass the button element to checkAnswer logic
+                button.onclick = () => checkAnswer(button);
+                optionsContainer.appendChild(button);
+            });
+
+            startTimer();
+        }
+
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerBar.style.width = (timeLeft / 30) * 100 + "%";
+                if (timeLeft < 10) { timerBar.style.backgroundColor = "#ff0055"; timerBar.style.boxShadow = "0 0 15px #ff0055"; }
+                if (timeLeft <= 0) { clearInterval(timerInterval); autoSkip(); }
+            }, 1000);
+        }
+
+        function calculateTimeSpent() {
+            let durationSeconds = (Date.now() - questionStartTime) / 1000;
+            if(durationSeconds > 30) durationSeconds = 30; return durationSeconds;
+        }
+
+        function checkAnswer(selectedButton) {
+            if (!canClick) return; 
+            canClick = false; 
+            clearInterval(timerInterval);
+            totalTimeTaken += calculateTimeSpent();
+            
+            const isCorrect = selectedButton.dataset.correct === "true";
+            
+            // Find the correct button to highlight it regardless of user choice
+            const allButtons = optionsContainer.children;
+            let correctButton;
+            for(let btn of allButtons) {
+                if(btn.dataset.correct === "true") correctButton = btn;
+                btn.classList.add('disabled'); // Disable all
+            }
+
+            if (isCorrect) { 
+                selectedButton.classList.add('correct'); 
+                score++; 
+            } else { 
+                selectedButton.classList.add('wrong'); 
+                correctButton.classList.add('correct'); 
+            }
+            
+            setTimeout(() => { currentQuestionIndex++; loadQuestion(); }, 1500);
+        }
+
+        function autoSkip() {
+            canClick = false; 
+            totalTimeTaken += 30;
+            
+            const allButtons = optionsContainer.children;
+            for(let btn of allButtons) {
+                if(btn.dataset.correct === "true") {
+                    btn.classList.add('correct');
+                }
+                btn.classList.add('disabled');
+            }
+            
+            setTimeout(() => { currentQuestionIndex++; loadQuestion(); }, 1500);
+        }
+
+        // --- 4. END GAME & DATABASE ---
+        async function endGame() {
+            questionText.innerText = "UPLOADING DATA TO MAINFRAME...";
+            optionsContainer.innerHTML = '';
+            statusText.innerText = "UPLOADING...";
+            statusText.style.color = "#ffaa00";
+            timerBar.style.width = "0%";
+
+            const teamDocId = localStorage.getItem('teamDocId');
+            if (!teamDocId) { alert("Error: No Team ID found. Please login again."); return; }
+
+            try {
+                await db.collection("users").doc(teamDocId).update({
+                    universe1_score: score,
+                    universe1_time_taken: parseFloat(totalTimeTaken.toFixed(2)),
+                    universe1_completed_at: firebase.firestore.FieldValue.serverTimestamp()
+                });
+
+                questionText.innerText = "UNIVERSE 1 COMPLETE";
+                statusText.innerText = "FINISHED";
+                statusText.style.color = "#00ff00";
+                
+                // Switch container style for results
+                optionsContainer.className = ""; // Remove grid class
+
+                // *** NEW RESULTS LAYOUT (Dynamic Score) ***
+                optionsContainer.innerHTML = `
+                    <div class="results-container">
+                        <div class="score-section">
+                            <h1 style="font-size:3rem; margin-bottom:10px; color:#00ffff; font-family:'Orbitron', sans-serif;">SCORE: ${score} / ${questions.length}</h1>
+                            <h3 style="color:#aaa;">TIME: ${totalTimeTaken.toFixed(2)}s</h3>
+                        </div>
+
+                        <div class="code-card">
+                            <div class="code-title">CRITICAL INTEL</div>
+                            <div class="code-value">1010110</div>
+                        </div>
+                    </div>
+
+                    <button class="next-btn" onclick="window.location.href='un2.html'">
+                        WARP TO UNIVERSE 2
+                    </button>
+                `;
+
+            } catch (error) {
+                console.error("Error saving score: ", error);
+                questionText.innerText = "UPLOAD FAILED.";
+                statusText.innerText = "ERROR";
+                statusText.style.color = "#ff0000";
+            }
+        }
+    </script>
+</body>
+</html>

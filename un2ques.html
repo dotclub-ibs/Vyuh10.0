@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universe 2: Neural Grid</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        /* --- CORE THEME --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: linear-gradient(135deg, #1a052b 0%, #3d0b2e 100%);
+            color: #ff00ff;
+            font-family: 'Share Tech Mono', monospace;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-y: auto;
+            user-select: none;
+        }
+
+        /* --- BACKGROUND PARTICLES --- */
+        #card-canvas {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1; opacity: 0.6; pointer-events: none;
+        }
+        .vignette {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, transparent 40%, #000 95%);
+            z-index: -1; pointer-events: none;
+        }
+
+        /* --- HUD (Heads Up Display) --- */
+        .hud-container {
+            width: 95%; max-width: 800px;
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 20px; padding: 15px;
+            background: rgba(26, 5, 43, 0.8);
+            border: 1px solid #ff00ff;
+            box-shadow: 0 0 15px rgba(255, 0, 255, 0.2);
+            backdrop-filter: blur(5px);
+            z-index: 10;
+        }
+
+        .hud-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem; color: #ff88ff; letter-spacing: 1px;
+        }
+        .hud-value {
+            font-size: 1.5rem; font-weight: bold; color: #fff;
+            text-shadow: 0 0 5px #ff00ff;
+        }
+
+        /* --- THE GRID (TRANSPOSED 6 Cols x 4 Rows) --- */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr); 
+            gap: 12px;
+            perspective: 1000px;
+            margin-bottom: 30px;
+            z-index: 10;
+        }
+
+        /* --- CARD STYLING --- */
+        .card {
+            width: 75px; height: 105px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.5s cubic-bezier(0.4, 0.0, 0.2, 1);
+            cursor: pointer;
+        }
+
+        .card.flipped { transform: rotateY(180deg); }
+        
+        .card:not(.flipped):not(.matched):hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 20px rgba(255, 0, 255, 0.3);
+        }
+
+        .card.matched {
+            opacity: 0.5;
+            cursor: default;
+            pointer-events: none;
+            box-shadow: 0 0 15px #00ff00;
+            border-color: #00ff00;
+        }
+
+        .face {
+            position: absolute; width: 100%; height: 100%;
+            backface-visibility: hidden;
+            border-radius: 6px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2rem;
+            border: 2px solid #ff00ff;
+            box-shadow: 0 0 10px rgba(255,0,255,0.2);
+        }
+
+        .face.front-pattern {
+            background: #1a052b;
+            color: #ff00ff;
+            transform: rotateY(0deg);
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+        }
+
+        .face.back-content {
+            background: #ff00ff;
+            color: #1a052b;
+            transform: rotateY(180deg);
+            font-family: 'Share Tech Mono', monospace;
+        }
+        
+        .card-symbol { font-size: 2.5rem; }
+        .card-corner {
+            position: absolute; font-size: 0.8rem; font-weight: bold;
+            display: flex; flex-direction: column; align-items: center; line-height: 0.9;
+        }
+        .tl { top: 4px; left: 4px; }
+        .br { bottom: 4px; right: 4px; transform: rotate(180deg); }
+
+        .suit-red { color: #d91e18; }
+        .suit-black { color: #000; }
+        .suit-joker { color: #4b0082; }
+
+        /* --- RESULTS MODAL STYLING (UPDATED) --- */
+        .modal {
+            display: none; position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 1000;
+            justify-content: center; align-items: center; flex-direction: column;
+            animation: fadeIn 0.5s;
+        }
+        
+        .modal-content {
+            background: #1a052b; 
+            border: 2px solid #ff00ff;
+            padding: 40px; 
+            text-align: center;
+            box-shadow: 0 0 50px rgba(255,0,255,0.4);
+            max-width: 600px; /* Wider for new layout */
+            width: 90%;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* --- NEW LAYOUT: SIDE BY SIDE --- */
+        .results-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            text-align: left;
+            margin-top: 20px;
+            gap: 20px;
+        }
+
+        .score-section {
+            flex: 1;
+        }
+
+        .result-header {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2rem;
+            color: #ff00ff;
+            border-bottom: 1px solid rgba(255,0,255,0.3);
+            padding-bottom: 10px;
+            width: 100%;
+            text-align: left;
+            margin-bottom: 10px;
+        }
+
+        /* --- CODE CARD (Green Accent for Success) --- */
+        .code-card {
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #00ff00;
+            padding: 20px 30px;
+            border-radius: 5px;
+            text-align: center;
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.3);
+            animation: criticalPulse 1.5s infinite alternate;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .code-card::after {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to bottom, transparent, rgba(0, 255, 0, 0.1), transparent);
+            animation: scanline 2s linear infinite;
+        }
+
+        .code-title {
+            color: #fff; font-size: 0.8rem; letter-spacing: 2px;
+            margin-bottom: 5px; text-transform: uppercase; font-weight: bold;
+        }
+
+        .code-value {
+            font-size: 1.8rem; color: #00ff00; letter-spacing: 3px;
+            text-shadow: 0 0 15px #00ff00; font-weight: bold;
+        }
+
+        /* --- ANIMATIONS --- */
+        @keyframes fadeIn { from {opacity: 0;} to {opacity: 1;} }
+        @keyframes criticalPulse {
+            0% { box-shadow: 0 0 20px rgba(0, 255, 0, 0.2); border-color: rgba(0, 255, 0, 0.5); }
+            100% { box-shadow: 0 0 50px rgba(0, 255, 0, 0.8); border-color: #00ff00; transform: scale(1.1); }
+        }
+        @keyframes scanline {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100%); }
+        }
+
+        /* --- NEXT BUTTON --- */
+        .next-btn {
+            background: rgba(255, 0, 255, 0.15);
+            color: #ff00ff;
+            border: 2px solid #ff00ff;
+            padding: 15px 40px; 
+            font-family: 'Orbitron';
+            font-size: 1.2rem; font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-top: 30px;
+            text-transform: uppercase;
+            width: 100%;
+            box-shadow: 0 0 15px rgba(255,0,255,0.2);
+        }
+        .next-btn:hover { background: #ff00ff; color: #1a052b; box-shadow: 0 0 30px #ff00ff; }
+
+        /* Responsive */
+        @media (max-width: 650px) {
+            .grid-container { gap: 6px; }
+            .card { width: 50px; height: 75px; }
+            .face { font-size: 1.2rem; }
+            .results-container { flex-direction: column; text-align: center; }
+            .code-card { width: 100%; transform: scale(1); }
+        }
+
+        /* --- UNIVERSAL FOOTER STYLES --- */
+        footer {
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            font-size: 0.8rem;
+            opacity: 0.7;
+            
+            /* Positioning */
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            z-index: 1000;
+            box-sizing: border-box; /* Crucial: Prevents width overflow */
+            
+            /* Optional: Fades the background slightly for readability */
+            background: linear-gradient(to top, #000 0%, transparent 100%);
+        }
+
+        .built-by {
+            color: #fff;
+            letter-spacing: 1px;
+        }
+
+        .socials {
+            display: flex;
+            align-items: center;
+        }
+
+        .socials span {
+            margin-right: 10px;
+            color: #fff;
+            font-size: 0.7rem;
+            letter-spacing: 1px;
+        }
+
+        .socials i {
+            font-size: 1.2rem;
+            color: #fff;
+            margin-left: 10px;
+            transition: 0.3s;
+            cursor: pointer;
+        }
+
+        /* HOVER EFFECT */
+        .socials i:hover {
+            /* Change this color to #ff6a00 for the Orange Theme pages */
+            color: #00ffff; 
+            transform: scale(1.2);
+            text-shadow: 0 0 10px currentColor;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="card-canvas"></canvas>
+    <div class="vignette"></div>
+
+    <div class="hud-container">
+        <div>
+            <div class="hud-label">MATCHED</div>
+            <div class="hud-value"><span id="pairs-count">0</span> / 12</div>
+        </div>
+        <div style="text-align: center;">
+            <div class="hud-label">CLICKS</div>
+            <div class="hud-value" id="clicks-count">0</div>
+        </div>
+        <div style="text-align: right;">
+            <div class="hud-label">TIME</div>
+            <div class="hud-value" id="timer">05:00</div>
+        </div>
+    </div>
+
+    <div class="grid-container" id="grid">
+        </div>
+
+    <div class="modal" id="endModal">
+        <div class="modal-content" id="modal-content-box">
+            </div>
+    </div>
+
+    <footer>
+        <div class="built-by">SYSTEM ARCHITECT: DOT CLUB</div>
+        <div class="socials">
+            <span>COMMS LINK:</span>
+            <i class="fab fa-instagram"></i>
+            <i class="fab fa-linkedin"></i>
+        </div>
+    </footer>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+
+    <script>
+        // --- 1. FIREBASE CONFIG ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyAWZVrwf2Xw6zITpSMbAg_Eq3t6lCMl-W0",
+            authDomain: "vyuh-fb895.firebaseapp.com",
+            projectId: "vyuh-fb895",
+            storageBucket: "vyuh-fb895.firebasestorage.app",
+            messagingSenderId: "506695583246",
+            appId: "1:506695583246:web:3998ad1468f5c48eb21e5f"
+        };
+
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const db = firebase.firestore();
+
+        // --- 2. GAME CONFIG & DATA ---
+        const maxTimeSeconds = 300;
+        
+        // Transposed Grid Layout (6 Columns x 4 Rows)
+        const gridLayout = [
+            "spade", "ace", "ace", "heart", "diamond", "diamond", 
+            "heart", "7", "club", "king", "joker", "9",           
+            "king", "club", "9", "spade", "queen", "3",           
+            "jack", "joker", "jack", "3", "7", "queen"            
+        ];
+
+        const defs = {
+            "spade":   { s:"♠", c:"suit-black", v:"" },
+            "heart":   { s:"♥", c:"suit-red",   v:"" },
+            "diamond": { s:"♦", c:"suit-red",   v:"" },
+            "club":    { s:"♣", c:"suit-black", v:"" },
+            "ace":     { s:"♠", c:"suit-black", v:"A" },
+            "king":    { s:"♥", c:"suit-red",   v:"K" },
+            "queen":   { s:"♦", c:"suit-red",   v:"Q" },
+            "jack":    { s:"♣", c:"suit-black", v:"J" },
+            "7":       { s:"♦", c:"suit-red",   v:"7" },
+            "9":       { s:"♣", c:"suit-black", v:"9" },
+            "3":       { s:"♠", c:"suit-black", v:"3" },
+            "joker":   { s:"🃏", c:"suit-joker", v:"JOKER" }
+        };
+
+        // --- 3. STATE ---
+        let flippedCards = [];
+        let matchedCount = 0;
+        let clicksCount = 0;
+        let isLocked = false;
+        let timerInterval;
+        let timeElapsed = 0;
+
+        // --- 4. DOM ---
+        const grid = document.getElementById('grid');
+        const timerEl = document.getElementById('timer');
+        const pairsEl = document.getElementById('pairs-count');
+        const clicksEl = document.getElementById('clicks-count');
+        const modal = document.getElementById('endModal');
+        const modalContentBox = document.getElementById('modal-content-box');
+
+        // --- 5. INIT ---
+        function initGame() {
+            renderGrid();
+            startTimer();
+            initParticles();
+        }
+
+        function renderGrid() {
+            grid.innerHTML = '';
+            gridLayout.forEach((key, index) => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                card.dataset.key = key; 
+                
+                const d = defs[key];
+                let innerContent = '';
+                if(d.v === "") {
+                    innerContent = `<div class="card-symbol" style="font-size:3rem;">${d.s}</div>`;
+                } else if (key === 'joker') {
+                    innerContent = `
+                        <div class="card-corner tl" style="font-size:0.6rem;">J<br>O</div>
+                        <div class="card-symbol">${d.s}</div>
+                        <div class="card-corner br" style="font-size:0.6rem;">J<br>O</div>
+                    `;
+                } else {
+                    innerContent = `
+                        <div class="card-corner tl">${d.v}<br>${d.s}</div>
+                        <div class="card-symbol">${d.s}</div>
+                        <div class="card-corner br">${d.v}<br>${d.s}</div>
+                    `;
+                }
+
+                card.innerHTML = `
+                    <div class="face front-pattern">?</div>
+                    <div class="face back-content ${d.c}">${innerContent}</div>
+                `;
+
+                card.addEventListener('click', () => handleCardClick(card));
+                grid.appendChild(card);
+            });
+        }
+
+        // --- 6. GAME LOGIC ---
+        function handleCardClick(card) {
+            if (isLocked) return;
+            if (card.classList.contains('flipped')) return;
+            if (card.classList.contains('matched')) return;
+
+            clicksCount++;
+            clicksEl.innerText = clicksCount;
+
+            card.classList.add('flipped');
+            flippedCards.push(card);
+
+            if (flippedCards.length === 2) {
+                checkForMatch();
+            }
+        }
+
+        function checkForMatch() {
+            isLocked = true;
+            const c1 = flippedCards[0];
+            const c2 = flippedCards[1];
+            const match = c1.dataset.key === c2.dataset.key;
+
+            if (match) {
+                matchedCount++;
+                pairsEl.innerText = matchedCount;
+                
+                setTimeout(() => {
+                    c1.classList.add('matched');
+                    c2.classList.add('matched');
+                    resetTurn();
+                    if(matchedCount === 12) finishGame(true);
+                }, 500);
+            } else {
+                setTimeout(() => {
+                    c1.classList.remove('flipped');
+                    c2.classList.remove('flipped');
+                    resetTurn();
+                }, 1000);
+            }
+        }
+
+        function resetTurn() {
+            flippedCards = [];
+            isLocked = false;
+        }
+
+        // --- 7. TIMER ---
+        function startTimer() {
+            let time = maxTimeSeconds;
+            updateTimer(time);
+            
+            timerInterval = setInterval(() => {
+                time--;
+                timeElapsed++;
+                updateTimer(time);
+                if (time <= 0) {
+                    clearInterval(timerInterval);
+                    finishGame(false);
+                }
+            }, 1000);
+        }
+
+        function updateTimer(s) {
+            const min = Math.floor(s / 60).toString().padStart(2, '0');
+            const sec = (s % 60).toString().padStart(2, '0');
+            timerEl.innerText = `${min}:${sec}`;
+        }
+
+        // --- 8. END GAME & DATABASE ---
+        async function finishGame(isWin) {
+            clearInterval(timerInterval);
+            
+            // Initial Loading UI inside Modal
+            modalContentBox.innerHTML = `
+                <h2 style="font-family:'Orbitron'; color:#ff00ff; margin-bottom:10px;">SYNCING...</h2>
+                <p style="color:#ccc;">Uploading Neural Data...</p>
+            `;
+            modal.style.display = 'flex';
+            
+            const teamDocId = localStorage.getItem('teamDocId');
+            
+            if (!teamDocId) {
+                modalContentBox.innerHTML = `<h2 style="color:red">ERROR: NO TEAM ID</h2>`;
+                return;
+            }
+
+            try {
+                // WRITE TO FIREBASE
+                await db.collection("users").doc(teamDocId).update({
+                    universe2_score: matchedCount,
+                    universe2_time_taken: timeElapsed,
+                    universe2_clicks: clicksCount,
+                    universe2_status: isWin ? "COMPLETED" : "FAILED",
+                    universe2_completed_at: firebase.firestore.FieldValue.serverTimestamp()
+                });
+
+                // INJECT RESULT HTML (Side-by-Side Layout)
+                // Using Purple/Neon theme colors but structure of U1
+                const statusColor = isWin ? "#00ff00" : "#ff0055";
+                const statusText = isWin ? "SYSTEM SYNCED" : "CONNECTION LOST";
+                
+                modalContentBox.innerHTML = `
+                    <div class="result-header" style="color:${statusColor}">${statusText}</div>
+                    
+                    <div class="results-container">
+                        <div class="score-section">
+                             <h1 style="font-size:2.5rem; margin-bottom:5px; color:#ff00ff; font-family:'Orbitron';">PAIRS: ${matchedCount}/12</h1>
+                             <h3 style="color:#aaa; font-family:'Share Tech Mono';">TIME: ${timeElapsed}s</h3>
+                             <h3 style="color:#aaa; font-family:'Share Tech Mono';">CLICKS: ${clicksCount}</h3>
+                        </div>
+
+                        <div class="code-card">
+                            <div class="code-title">CRITICAL INTEL</div>
+                            <div class="code-value">1011001</div>
+                        </div>
+                    </div>
+
+                    <button class="next-btn" onclick="window.location.href='un3.html'">
+                        WARP TO UNIVERSE 3
+                    </button>
+                `;
+
+            } catch (error) {
+                console.error("Firebase Error:", error);
+                modalContentBox.innerHTML = `
+                    <h2 style="color:red">UPLOAD FAILED</h2>
+                    <p>Check console for details.</p>
+                `;
+            }
+        }
+
+        // --- 9. ANIMATION ---
+        const canvas = document.getElementById('card-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let particles = [];
+        const suits = ['♠', '♥', '♦', '♣'];
+
+        function resize() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * width; this.y = Math.random() * height;
+                this.sy = (Math.random() - 0.5) * 1; this.sx = (Math.random() - 0.5) * 1;
+                this.size = Math.random() * 30 + 20;
+                this.suit = suits[Math.floor(Math.random() * suits.length)];
+                this.rot = Math.random() * 6;
+            }
+            update() {
+                this.x += this.sx; this.y += this.sy;
+                if(this.x < -50) this.x = width+50; if(this.x > width+50) this.x = -50;
+                if(this.y < -50) this.y = height+50; if(this.y > height+50) this.y = -50;
+            }
+            draw() {
+                ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.rot);
+                ctx.font = `${this.size}px Arial`; ctx.fillStyle = "rgba(255, 0, 255, 0.1)"; 
+                ctx.fillText(this.suit, 0, 0); ctx.restore();
+            }
+        }
+        function initParticles() { for(let i=0; i<30; i++) particles.push(new Particle()); animate(); }
+        function animate() { ctx.clearRect(0, 0, width, height); particles.forEach(p => { p.update(); p.draw(); }); requestAnimationFrame(animate); }
+
+        // START
+        initGame();
+
+    </script>
+</body>
+</html>

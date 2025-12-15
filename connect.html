@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universe 3: Core Restoration</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        /* --- 1. CORE THEME --- */
+        :root {
+            --neon-red: #ff003c;
+            --dark-red: #3a000e;
+            --pipe-off: #2a2a2a;
+            --pipe-casing: #151515;
+            --glitch-offset: 3px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            /* Brighter Dystopian Atmosphere */
+            background: 
+                radial-gradient(circle at 50% 30%, rgba(255, 160, 80, 0.3) 0%, transparent 60%),
+                linear-gradient(to bottom, #4a1505 0%, #1a0500 100%),
+                linear-gradient(135deg, #6a2a0a 0%, #2a0505 50%, #100000 100%);
+            background-blend-mode: screen, normal, normal;
+            color: var(--neon-red);
+            font-family: 'Share Tech Mono', monospace;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* --- 2. BACKGROUND FX --- */
+        #bg-canvas {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1; pointer-events: none;
+            filter: sepia(80%) saturate(250%) hue-rotate(-40deg);
+            opacity: 0.9;
+        }
+        
+        .vignette {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, transparent 60%, rgba(50, 10, 0, 0.4) 100%);
+            z-index: 0; pointer-events: none;
+        }
+
+        /* --- 3. HUD --- */
+        .hud-container {
+            width: 90%; max-width: 600px;
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 25px; padding: 15px 25px;
+            background: rgba(20, 5, 5, 0.9);
+            border: 1px solid var(--neon-red);
+            border-left: 5px solid var(--neon-red);
+            box-shadow: 0 0 30px rgba(255, 0, 60, 0.3);
+            z-index: 10;
+            backdrop-filter: blur(5px);
+        }
+
+        .hud-label { 
+            font-family: 'Orbitron'; font-size: 0.7rem; color: #ff8888; 
+            letter-spacing: 2px; text-transform: uppercase;
+        }
+        .hud-value { 
+            font-size: 1.8rem; font-weight: bold; color: #fff; 
+            text-shadow: 0 0 10px var(--neon-red);
+        }
+
+        /* --- 4. GRID & PIPES --- */
+        .circuit-board {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            background: rgba(15, 5, 5, 0.95);
+            padding: 15px;
+            border: 2px solid #552222;
+            box-shadow: 0 0 60px rgba(255, 50, 0, 0.2);
+            position: relative;
+            z-index: 10;
+            backdrop-filter: blur(10px);
+        }
+
+        .tile {
+            width: 80px; height: 80px;
+            background: #1a0a0a;
+            border: 1px solid #441111;
+            cursor: pointer;
+            position: relative;
+            transition: transform 0.2s;
+            display: flex; align-items: center; justify-content: center;
+            overflow: hidden;
+        }
+
+        .tile:hover { 
+            border-color: #883333; background: #2a1111;
+            box-shadow: inset 0 0 10px rgba(50,0,0,0.8);
+        }
+
+        svg {
+            width: 90%; height: 90%;
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 2px 3px rgba(0,0,0,1));
+        }
+
+        .pipe-casing { fill: none; stroke: var(--pipe-casing); stroke-width: 24; stroke-linecap: butt; }
+        
+        .pipe-core {
+            fill: none; stroke: var(--pipe-off); stroke-width: 10; stroke-linecap: round;
+            transition: stroke 0.3s, filter 0.3s;
+        }
+
+        /* --- ANIMATION: FLOWING ENERGY --- */
+        .tile.powered .pipe-core {
+            stroke: var(--neon-red);
+            filter: drop-shadow(0 0 8px var(--neon-red));
+            stroke-dasharray: 5 20; 
+            animation: flowAnim 1s linear infinite;
+        }
+
+        @keyframes flowAnim {
+            to { stroke-dashoffset: -25; } 
+        }
+
+        .tile.surge .pipe-core {
+            stroke: #ffaaaa; 
+            filter: drop-shadow(0 0 15px var(--neon-red));
+            animation: flowAnim 0.2s linear infinite; 
+        }
+
+        /* Start/End Tiles */
+        .tile[data-type="S"] { border-color: var(--neon-red); box-shadow: inset 0 0 10px var(--neon-red); }
+        .tile[data-type="S"] .pipe-core { stroke: #fff; filter: drop-shadow(0 0 10px #fff); }
+
+        .tile[data-type="E"] { 
+            border: 2px solid #993333; 
+            background: repeating-linear-gradient(45deg, #1a0a0a, #1a0a0a 5px, #331111 5px, #331111 10px);
+        }
+        .tile[data-type="E"]::after {
+            content: 'OUTPUT'; position: absolute; bottom: 2px;
+            font-size: 0.6rem; color: #993333; font-weight: bold;
+        }
+        .tile.powered[data-type="E"] { border-color: #00ff00; }
+        .tile.powered[data-type="E"] .pipe-core { stroke: #00ff00; filter: drop-shadow(0 0 10px #00ff00); }
+        .tile.powered[data-type="E"]::after { color: #00ff00; text-shadow: 0 0 5px #00ff00; }
+
+        /* --- 5. MODAL SYSTEM --- */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.95); z-index: 2000;
+            justify-content: center; align-items: center; flex-direction: column;
+            animation: fadeIn 0.5s;
+        }
+        .modal-content {
+            background: #0a0000; border: 2px solid var(--neon-red); padding: 50px;
+            text-align: center; width: 90%; max-width: 500px;
+            box-shadow: 0 0 60px rgba(255, 0, 60, 0.3); position: relative;
+        }
+        .result-header { font-family: 'Orbitron'; font-size: 2rem; color: var(--neon-red); margin-bottom: 10px; }
+        
+        .code-display {
+            background: #1a0005; border: 1px dashed var(--neon-red); padding: 20px; margin: 30px 0;
+            font-size: 2.5rem; letter-spacing: 5px; color: #fff; font-weight: bold;
+            animation: pulseText 1.5s infinite alternate;
+        }
+        
+        .next-btn {
+            background: var(--neon-red); color: #000; border: none; padding: 15px 40px;
+            font-family: 'Orbitron'; font-size: 1.2rem; font-weight: 900; cursor: pointer; transition: 0.3s;
+            clip-path: polygon(10% 0, 100% 0, 100% 70%, 90% 100%, 0 100%, 0 30%);
+            margin-top: 20px;
+        }
+        .next-btn:hover { background: #fff; box-shadow: 0 0 30px #fff; transform: scale(1.05); }
+
+        /* --- 6. GLITCH ANIMATION CSS --- */
+        .glitch-text {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-size: 3rem;
+            color: #fff;
+            position: relative;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px var(--neon-red);
+        }
+
+        .glitch-text::before,
+        .glitch-text::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+        }
+
+        .glitch-text::before {
+            left: 2px;
+            text-shadow: -1px 0 #00ffff;
+            background: #0a0000;
+            clip-path: inset(0 0 0 0);
+            animation: glitch-anim-1 2.5s infinite linear alternate-reverse;
+        }
+
+        .glitch-text::after {
+            left: -2px;
+            text-shadow: -1px 0 var(--neon-red);
+            background: #0a0000;
+            clip-path: inset(0 0 0 0);
+            animation: glitch-anim-2 3s infinite linear alternate-reverse;
+        }
+
+        @keyframes glitch-anim-1 {
+            0% { clip-path: inset(20% 0 80% 0); }
+            20% { clip-path: inset(60% 0 10% 0); }
+            40% { clip-path: inset(40% 0 40% 0); }
+            60% { clip-path: inset(80% 0 5% 0); }
+            80% { clip-path: inset(10% 0 70% 0); }
+            100% { clip-path: inset(30% 0 20% 0); }
+        }
+
+        @keyframes glitch-anim-2 {
+            0% { clip-path: inset(10% 0 60% 0); }
+            20% { clip-path: inset(80% 0 5% 0); }
+            40% { clip-path: inset(40% 0 40% 0); }
+            60% { clip-path: inset(5% 0 80% 0); }
+            80% { clip-path: inset(70% 0 10% 0); }
+            100% { clip-path: inset(20% 0 30% 0); }
+        }
+
+        .instructions-list {
+            text-align: left;
+            margin: 20px 0;
+            color: #ccc;
+            font-size: 1rem;
+            border-left: 2px solid var(--neon-red);
+            padding-left: 20px;
+        }
+        .instructions-list li {
+            margin-bottom: 15px;
+            list-style: none;
+        }
+        .instruction-highlight {
+            color: var(--neon-red);
+            font-weight: bold;
+        }
+
+        @keyframes pulseText { from { text-shadow: 0 0 10px #fff; } to { text-shadow: 0 0 20px var(--neon-red); } }
+        @keyframes fadeIn { from {opacity: 0;} to {opacity: 1;} }
+
+        @media (max-width: 600px) {
+            .tile { width: 60px; height: 60px; }
+            .circuit-board { padding: 10px; gap: 4px; }
+        }
+
+        /* --- UNIVERSAL FOOTER STYLES --- */
+        footer {
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            font-size: 0.8rem;
+            opacity: 0.7;
+            
+            /* Positioning */
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            z-index: 1000;
+            box-sizing: border-box; /* Crucial: Prevents width overflow */
+            
+            /* Optional: Fades the background slightly for readability */
+            background: linear-gradient(to top, #000 0%, transparent 100%);
+        }
+
+        .built-by {
+            color: #fff;
+            letter-spacing: 1px;
+        }
+
+        .socials {
+            display: flex;
+            align-items: center;
+        }
+
+        .socials span {
+            margin-right: 10px;
+            color: #fff;
+            font-size: 0.7rem;
+            letter-spacing: 1px;
+        }
+
+        .socials i {
+            font-size: 1.2rem;
+            color: #fff;
+            margin-left: 10px;
+            transition: 0.3s;
+            cursor: pointer;
+        }
+
+        /* HOVER EFFECT */
+        .socials i:hover {
+            /* Change this color to #ff6a00 for the Orange Theme pages */
+            color: #00ffff; 
+            transform: scale(1.2);
+            text-shadow: 0 0 10px currentColor;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+    <div class="vignette"></div>
+
+    <div class="hud-container">
+        <div class="hud-group">
+            <div class="hud-label">Energy Moves</div>
+            <div class="hud-value" id="moves-count">0</div>
+        </div>
+        <div class="hud-group">
+            <div class="hud-label">Critical Time</div>
+            <div class="hud-value" id="timer">05:00</div>
+        </div>
+    </div>
+
+    <div class="circuit-board" id="grid"></div>
+
+    <div class="modal" id="startModal" style="display: flex;">
+        <div class="modal-content">
+            <h1 class="glitch-text" data-text="POWER GRID">POWER GRID</h1>
+            <ul class="instructions-list">
+                <li><span class="instruction-highlight">OBJECTIVE:</span> Establish a stable energy connection from the Source Node to the Output Node.</li>
+                <li><span class="instruction-highlight">CONTROLS:</span> Click any cell to rotate it 90 degrees clockwise.</li>
+                <li><span class="instruction-highlight">WARNING:</span> Time is critical. Moves are tracked.</li>
+            </ul>
+            <button class="next-btn" onclick="beginSequence()">INITIALIZE SYSTEM</button>
+        </div>
+    </div>
+
+    <div class="modal" id="endModal">
+        <div class="modal-content">
+            <div class="result-header">SYSTEM RESTORED</div>
+            <p style="color:#aaa; letter-spacing: 1px;">POWER FLOW STABILIZED</p>
+            <div id="loading-msg" style="margin-top:20px; color: #ff5555; display:none;">UPLOADING METRICS...</div>
+            <div id="win-content" style="display:none;">
+                <div class="code-display">1010101</div>
+                <button class="next-btn" onclick="window.location.href='un3ques2.html'">INITIATE NEXT SEQ</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <div class="built-by">SYSTEM ARCHITECT: DOT CLUB</div>
+        <div class="socials">
+            <span>COMMS LINK:</span>
+            <i class="fab fa-instagram"></i>
+            <i class="fab fa-linkedin"></i>
+        </div>
+    </footer>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+
+    <script>
+        // --- CONFIG ---
+        const ROWS = 5, COLS = 5, MAX_TIME = 300;
+        const firebaseConfig = { apiKey: "AIzaSyAWZVrwf2Xw6zITpSMbAg_Eq3t6lCMl-W0", authDomain: "vyuh-fb895.firebaseapp.com", projectId: "vyuh-fb895", storageBucket: "vyuh-fb895.firebasestorage.app", messagingSenderId: "506695583246", appId: "1:506695583246:web:3998ad1468f5c48eb21e5f" };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        const tileDefs = {
+            'I': { path: 'M 50 0 L 50 100', conns: [0, 2] }, 
+            'L': { path: 'M 50 0 L 50 50 L 100 50', conns: [0, 1] },
+            'T': { path: 'M 50 0 L 50 100 M 50 50 L 100 50', conns: [0, 1, 2] },
+            'S': { path: 'M 50 50 L 100 50 M 50 50 L 50 50', conns: [1] },
+            'E': { path: 'M 0 50 L 50 50 M 50 25 L 50 75', conns: [3] }
+        };
+        const levelData = [
+            {t:'S', r:0, f:true}, {t:'I', r:1, f:false}, {t:'L', r:1, f:false}, {t:'T', r:2, f:false}, {t:'L', r:3, f:false},
+            {t:'L', r:0, f:false}, {t:'T', r:3, f:false}, {t:'I', r:0, f:false}, {t:'L', r:2, f:false}, {t:'I', r:0, f:false},
+            {t:'I', r:1, f:false}, {t:'L', r:0, f:false}, {t:'T', r:1, f:false}, {t:'I', r:1, f:false}, {t:'L', r:2, f:false},
+            {t:'T', r:0, f:false}, {t:'I', r:0, f:false}, {t:'L', r:3, f:false}, {t:'T', r:2, f:false}, {t:'I', r:0, f:false},
+            {t:'L', r:0, f:false}, {t:'I', r:1, f:false}, {t:'L', r:1, f:false}, {t:'I', r:1, f:false}, {t:'E', r:0, f:true} 
+        ];
+
+        let gridState = [], moves = 0, timeRemaining = MAX_TIME, timeElapsed = 0, timerInterval, isGameActive = false; // Initially False
+        const gridEl = document.getElementById('grid'), movesEl = document.getElementById('moves-count'), timerEl = document.getElementById('timer'), modal = document.getElementById('endModal'), winContent = document.getElementById('win-content'), loadingMsg = document.getElementById('loading-msg');
+        const startModal = document.getElementById('startModal');
+
+        function initGame() { 
+            createGrid(); 
+            updateFlow(); 
+            initDebris();
+            // Start Modal is visible via CSS inline style, Game is NOT active yet
+        }
+
+        // New function to handle Start Button click
+        function beginSequence() {
+            startModal.style.display = 'none';
+            isGameActive = true;
+            startTimer();
+        }
+
+        function createGrid() {
+            gridEl.innerHTML = ''; gridState = [];
+            levelData.forEach((cell, index) => {
+                const r = Math.floor(index / COLS), c = index % COLS;
+                const tileData = { row: r, col: c, type: cell.t, rot: cell.r, fixed: cell.f, powered: false };
+                gridState.push(tileData);
+                const el = document.createElement('div'); el.classList.add('tile'); el.dataset.type = cell.t;
+                const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", "0 0 100 100"); svg.style.transform = `rotate(${cell.r * 90}deg)`;
+                const casing = document.createElementNS("http://www.w3.org/2000/svg", "path"); casing.setAttribute("d", tileDefs[cell.t].path); casing.classList.add("pipe-casing");
+                const core = document.createElementNS("http://www.w3.org/2000/svg", "path"); core.setAttribute("d", tileDefs[cell.t].path); core.classList.add("pipe-core");
+                svg.appendChild(casing); svg.appendChild(core); el.appendChild(svg);
+                if(!cell.f) el.addEventListener('click', () => rotateTile(tileData, el, svg)); else el.style.cursor = 'default';
+                gridEl.appendChild(el);
+            });
+        }
+
+        function rotateTile(tile, el, svg) {
+            if(!isGameActive) return; // Prevents clicks before start
+            tile.rot = (tile.rot + 1) % 4; moves++; movesEl.innerText = moves;
+            svg.style.transform = `rotate(${tile.rot * 90}deg)`; updateFlow();
+        }
+
+        function updateFlow() {
+            // Reset Power
+            gridState.forEach(t => t.powered = false);
+            const domTiles = document.querySelectorAll('.tile');
+            domTiles.forEach(d => { d.classList.remove('powered'); d.classList.remove('surge'); });
+
+            // DFS Traversal
+            const startNode = gridState[0]; const queue = [startNode]; startNode.powered = true;
+            
+            while(queue.length > 0) {
+                const curr = queue.shift();
+                domTiles[curr.row * COLS + curr.col].classList.add('powered');
+                
+                const exits = getExits(curr);
+                const neighbors = [{r:curr.row-1,c:curr.col,d:0},{r:curr.row,c:curr.col+1,d:1},{r:curr.row+1,c:curr.col,d:2},{r:curr.row,c:curr.col-1,d:3}];
+                
+                neighbors.forEach(n => {
+                    if(n.r>=0 && n.r<ROWS && n.c>=0 && n.c<COLS) {
+                        const next = gridState[n.r*COLS+n.c];
+                        if(!next.powered && exits.includes(n.d) && getExits(next).includes((n.d+2)%4)) { next.powered = true; queue.push(next); }
+                    }
+                });
+            }
+            if(gridState[gridState.length-1].powered) handleWin();
+        }
+
+        function getExits(tile) { return tileDefs[tile.type].conns.map(d => (d + tile.rot) % 4); }
+
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                timeRemaining--; timeElapsed++;
+                timerEl.innerText = `${Math.floor(timeRemaining/60).toString().padStart(2,'0')}:${(timeRemaining%60).toString().padStart(2,'0')}`;
+                if(timeRemaining <= 0) { clearInterval(timerInterval); isGameActive = false; alert("SYSTEM FAILURE"); }
+            }, 1000);
+        }
+
+        async function handleWin() {
+            if(!isGameActive) return; isGameActive = false; clearInterval(timerInterval);
+            
+            // Trigger Visual Surge on all powered tiles
+            document.querySelectorAll('.tile.powered').forEach(t => t.classList.add('surge'));
+            
+            // Wait 1.5s to admire the surge before modal
+            await new Promise(r => setTimeout(r, 1500));
+
+            modal.style.display = 'flex'; loadingMsg.style.display = 'block';
+            const teamDocId = localStorage.getItem('teamDocId');
+            if(teamDocId) {
+                try { await db.collection("users").doc(teamDocId).update({ uni3_connect_status: "COMPLETED", uni3_connect_moves: moves, uni3_connect_time_taken: timeElapsed, uni3_connect_completed_at: firebase.firestore.FieldValue.serverTimestamp() }); loadingMsg.style.display = 'none'; winContent.style.display = 'block'; } 
+                catch(e) { console.error(e); loadingMsg.innerText = "UPLOAD ERROR"; }
+            } else { setTimeout(() => { loadingMsg.style.display = 'none'; winContent.style.display = 'block'; }, 1000); }
+        }
+
+        // --- DEBRIS ANIMATION ---
+        function initDebris() {
+            const canvas = document.getElementById('bg-canvas'), ctx = canvas.getContext('2d');
+            let w, h; function resize() { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; } window.addEventListener('resize', resize); resize();
+            const debris = []; const types = ['girder', 'hulk', 'jagged'];
+            for(let i=0; i<30; i++) debris.push({
+                x: Math.random()*w, y: Math.random()*h, speed: Math.random()*0.4+0.1, angle: Math.random()*6.28, spin: (Math.random()-0.5)*0.01,
+                type: types[Math.floor(Math.random()*types.length)], size: Math.random()*60+20, w: Math.random()*100+50, h: Math.random()*30+10,
+                points: Array.from({length:Math.floor(Math.random()*4)+3}, () => ({r: Math.random()*0.5+0.5, a: Math.random()*6.28}))
+            });
+            function animate() {
+                ctx.clearRect(0,0,w,h); 
+                ctx.fillStyle = 'rgba(40, 10, 5, 0.9)'; ctx.strokeStyle = 'rgba(80, 20, 10, 0.5)'; ctx.lineWidth = 2;
+                debris.forEach(d => {
+                    d.y -= d.speed; d.angle += d.spin; if(d.y < -150) { d.y = h+150; d.x = Math.random()*w; }
+                    ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.angle); ctx.beginPath();
+                    if(d.type === 'girder') ctx.rect(-d.w/2, -5, d.w, 10);
+                    else if(d.type === 'hulk') ctx.rect(-d.w/2, -d.h/2, d.w, d.h);
+                    else d.points.forEach((p,i) => i===0 ? ctx.moveTo(Math.cos(p.a)*d.size*p.r, Math.sin(p.a)*d.size*p.r) : ctx.lineTo(Math.cos(p.a)*d.size*p.r, Math.sin(p.a)*d.size*p.r));
+                    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+                }); requestAnimationFrame(animate);
+            } animate();
+        } initGame();
+    </script>
+</body>
+</html>

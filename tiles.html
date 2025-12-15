@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universe 5: The Event Horizon</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        /* --- 1. CORE THEME --- */
+        :root {
+            --neon-blue: #00f3ff;
+            --plasma-blue: #4d4dff;
+            --bright-white: #ffffff;
+            --deep-space: #01010a;
+            --danger: #ff3333;
+            --success: #00ff66;
+            
+            --tile-w: 220px;
+            --tile-h: 140px;
+            --step-z: 400px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: radial-gradient(circle at center, #050515 0%, #000005 100%);
+            color: var(--neon-blue);
+            font-family: 'Share Tech Mono', monospace;
+            height: 100vh; width: 100vw;
+            overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+            perspective: 1000px;
+            perspective-origin: 50% 50%;
+            user-select: none;
+        }
+
+        /* --- 2. DYNAMIC BACKGROUND --- */
+        #bg-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -10; }
+
+        /* --- 3. HUD --- */
+        .hud-top-left {
+            position: fixed; top: 30px; left: 30px; z-index: 100;
+            display: flex; flex-direction: column; gap: 15px;
+            background: rgba(0,0,40,0.6); padding: 15px; border-left: 4px solid var(--neon-blue);
+            backdrop-filter: blur(5px); box-shadow: 0 0 20px rgba(0, 100, 255, 0.3);
+        }
+        .life-bar { display: flex; gap: 8px; }
+        .life-pip {
+            width: 40px; height: 12px; background: var(--neon-blue);
+            box-shadow: 0 0 15px var(--neon-blue);
+            transform: skewX(-20deg); transition: 0.3s;
+        }
+        .life-pip.lost { background: #222; box-shadow: none; opacity: 0.5; }
+        .step-counter { font-family: 'Orbitron'; font-size: 1.2rem; letter-spacing: 2px; }
+        .timer-display { font-size: 1.5rem; color: #fff; font-weight: bold; }
+
+        /* --- 4. 3D SCENE --- */
+        .scene { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+
+        .bridge-container {
+            position: absolute; top: 55%; left: 50%;
+            transform-style: preserve-3d;
+            transform: translateZ(0px) translateY(150px); 
+            transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        /* RAILS */
+        .rail {
+            position: absolute; height: 50000px; width: 6px;
+            background: linear-gradient(to bottom, var(--neon-blue) 0%, rgba(68, 136, 255, 0.3) 10%, transparent 100%);
+            box-shadow: 0 0 20px var(--neon-blue); top: 0;
+            transform: rotateX(90deg) translateY(-70px) translateZ(0px);
+        }
+        .rail.left { left: -260px; }
+        .rail.right { left: 260px; }
+
+        /* STEPS */
+        .step-row {
+            position: absolute; display: flex; justify-content: center; gap: 40px;
+            left: -220px; width: 440px; transform-style: preserve-3d; transition: opacity 0.5s;
+        }
+
+        .tile {
+            width: var(--tile-w); height: var(--tile-h);
+            background: linear-gradient(145deg, rgba(0, 243, 255, 0.1), rgba(68, 136, 255, 0.05));
+            border: 1px solid rgba(0, 243, 255, 0.5);
+            box-shadow: inset 0 0 30px rgba(0, 243, 255, 0.15), 0 10px 30px rgba(0,0,50,0.8);
+            border-radius: 6px; transform: rotateX(70deg); cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'Orbitron'; font-size: 2rem; color: rgba(255,255,255,0.4);
+            position: relative; overflow: hidden; backdrop-filter: blur(5px);
+        }
+        .tile:hover {
+            border-color: var(--neon-blue); box-shadow: 0 0 70px var(--neon-blue), inset 0 0 40px var(--neon-blue);
+            transform: rotateX(70deg) translateY(-20px) scale(1.05); background: rgba(0, 40, 80, 0.9); color: #fff;
+        }
+        .tile.safe { border-color: var(--success); box-shadow: 0 0 80px var(--success), inset 0 0 30px var(--success); background: rgba(0, 255, 100, 0.5); }
+        .tile.danger { border-color: var(--danger); box-shadow: 0 0 80px var(--danger), inset 0 0 30px var(--danger); background: rgba(255, 50, 50, 0.5); }
+        .step-row.passed { opacity: 0; pointer-events: none; transform: translateZ(-500px); }
+
+        /* --- 5. RESTORED PORTAL ANIMATION --- */
+        .portal-wrapper {
+            position: absolute; transform-style: preserve-3d;
+            transform: translateZ(-4500px);
+            display: flex; justify-content: center; align-items: center;
+            top: -500px; left: 0;
+        }
+
+        .portal-ring {
+            position: absolute; width: 800px; height: 800px;
+            background: radial-gradient(transparent 50%, rgba(0, 243, 255, 0.2) 60%, var(--neon-blue) 70%, transparent 75%);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 63% 37% 54% 46% / 55% 48% 52% 45%;
+            mix-blend-mode: screen; filter: blur(10px);
+            box-shadow: 0 0 100px var(--neon-blue), inset 0 0 60px var(--plasma-blue);
+            animation: fluidMorph 8s linear infinite;
+        }
+
+        .portal-ring.inner {
+            width: 750px; height: 750px;
+            background: radial-gradient(transparent 55%, rgba(100, 100, 255, 0.4) 65%, #fff 70%, transparent 72%);
+            filter: blur(6px); animation: fluidMorph 6s linear infinite reverse;
+            opacity: 0.8;
+        }
+
+        .portal-void {
+            position: absolute; width: 600px; height: 600px;
+            background: #000;
+            border-radius: 63% 37% 54% 46% / 55% 48% 52% 45%;
+            filter: blur(20px); animation: fluidMorph 10s linear infinite;
+            z-index: -1;
+        }
+
+        .spark {
+            position: absolute; top: 50%; left: 50%;
+            width: 820px; height: 820px; border-radius: 50%;
+            border: 2px solid transparent; border-top-color: #fff;
+            transform: translate(-50%, -50%) rotate(0deg);
+            filter: drop-shadow(0 0 10px var(--neon-blue)); opacity: 0; pointer-events: none;
+        }
+
+        @keyframes fluidMorph {
+            0% { border-radius: 63% 37% 54% 46% / 55% 48% 52% 45%; transform: rotate(0deg); }
+            33% { border-radius: 40% 60% 32% 68% / 60% 30% 70% 40%; }
+            66% { border-radius: 73% 27% 54% 46% / 35% 68% 32% 65%; }
+            100% { border-radius: 63% 37% 54% 46% / 55% 48% 52% 45%; transform: rotate(360deg); }
+        }
+
+        @keyframes sparkFlash {
+            0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--r)) scale(0.9); }
+            10% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--r)) scale(1.0); }
+            100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--r)) scale(1.1); }
+        }
+
+        /* --- 6. UI BUTTONS --- */
+        .analyze-container { position: fixed; top: 50%; right: 40px; transform: translateY(-50%); z-index: 100; }
+        
+        .analyze-btn {
+            background: rgba(0, 10, 20, 0.9); color: var(--neon-blue);
+            border: 2px solid var(--neon-blue); padding: 15px 30px;
+            font-family: 'Orbitron', sans-serif; font-size: 1.2rem; letter-spacing: 2px;
+            cursor: pointer; text-transform: uppercase; position: relative;
+            overflow: hidden; transition: all 0.3s ease;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.2);
+            clip-path: polygon(10% 0, 100% 0, 100% 70%, 90% 100%, 0 100%, 0 30%);
+        }
+        .analyze-btn::before {
+            content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 243, 255, 0.4), transparent); transition: 0.5s;
+        }
+        .analyze-btn:hover { background: var(--neon-blue); color: #000; box-shadow: 0 0 40px var(--neon-blue); }
+        .analyze-btn:hover::before { left: 100%; }
+        .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; border-color: #555; color: #555; }
+
+        /* --- MODALS --- */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); z-index: 2000; justify-content: center; align-items: center;
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background: #000015; border: 2px solid var(--neon-blue); padding: 40px;
+            max-width: 600px; width: 90%; text-align: center;
+            box-shadow: 0 0 50px rgba(0, 243, 255, 0.2);
+        }
+        .option-btn, .start-btn {
+            display: block; width: 100%; padding: 15px; margin: 15px 0;
+            background: rgba(0, 243, 255, 0.1); border: 1px solid var(--neon-blue);
+            color: #fff; font-family: 'Orbitron'; font-size: 1.1rem; cursor: pointer; transition: 0.2s;
+        }
+        .option-btn:hover, .start-btn:hover { background: var(--neon-blue); color: #000; }
+
+        .whiteout {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #fff; z-index: 5000; opacity: 0; pointer-events: none;
+            transition: opacity 2s ease-in; display: flex; justify-content: center; align-items: center; flex-direction: column;
+        }
+        .success-msg { font-family: 'Orbitron'; color: #000; font-size: 3rem; font-weight: 900; margin-bottom: 20px; }
+        .sub-msg { font-family: 'Share Tech Mono'; color: #333; font-size: 1.2rem; margin-bottom: 30px; }
+        
+        .final-btn {
+            padding: 15px 40px; border: 3px solid #000; background: transparent;
+            color: #000; font-family: 'Orbitron'; font-weight: bold; font-size: 1.2rem;
+            cursor: pointer; transition: 0.3s;
+        }
+        .final-btn:hover { background: #000; color: #fff; }
+
+        /* --- UNIVERSAL FOOTER STYLES --- */
+        footer {
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            font-size: 0.8rem;
+            opacity: 0.7;
+            
+            /* Positioning */
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            z-index: 1000;
+            box-sizing: border-box; /* Crucial: Prevents width overflow */
+            
+            /* Optional: Fades the background slightly for readability */
+            background: linear-gradient(to top, #000 0%, transparent 100%);
+        }
+
+        .built-by {
+            color: #fff;
+            letter-spacing: 1px;
+        }
+
+        .socials {
+            display: flex;
+            align-items: center;
+        }
+
+        .socials span {
+            margin-right: 10px;
+            color: #fff;
+            font-size: 0.7rem;
+            letter-spacing: 1px;
+        }
+
+        .socials i {
+            font-size: 1.2rem;
+            color: #fff;
+            margin-left: 10px;
+            transition: 0.3s;
+            cursor: pointer;
+        }
+
+        /* HOVER EFFECT */
+        .socials i:hover {
+            /* Change this color to #ff6a00 for the Orange Theme pages */
+            color: #00ffff; 
+            transform: scale(1.2);
+            text-shadow: 0 0 10px currentColor;
+        }
+
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+
+    
+
+    <div class="hud-top-left">
+        <div style="font-size:0.8rem; color:var(--plasma-blue);">HULL INTEGRITY</div>
+        <div class="life-bar">
+            <div class="life-pip" id="life-1"></div>
+            <div class="life-pip" id="life-2"></div>
+            <div class="life-pip" id="life-3"></div>
+        </div>
+        <div class="step-counter">DISTANCE: <span id="step-num">10</span> AU</div>
+        <div class="timer-display" id="timer">05:00</div>
+    </div>
+
+    <div class="analyze-container">
+        <button class="analyze-btn" id="analyze-btn" onclick="openQuestion()">
+            ANALYZE PATH
+        </button>
+    </div>
+
+    <div class="scene">
+        <div class="bridge-container" id="bridge">
+            <div class="rail left"></div>
+            <div class="rail right"></div>
+
+            <div class="portal-wrapper" id="portal-wrapper">
+                <div class="portal-void"></div>
+                <div class="portal-ring"></div>
+                <div class="portal-ring inner"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="q-modal">
+        <div class="modal-content">
+            <h2 style="font-family:'Orbitron'; margin-bottom:20px; color:var(--neon-blue)">PATH ANALYSIS</h2>
+            <p id="q-text" style="font-size:1.2rem; margin-bottom:20px; line-height:1.5; color:#ddd;">...</p>
+            <div id="q-options"></div>
+        </div>
+    </div>
+
+    <div class="whiteout" id="end-screen">
+        <div class="end-text-container" style="text-align: center;">
+            <div class="success-msg" id="end-title">HYPERJUMP INITIATED</div>
+            <div class="sub-msg" id="end-sub">TEAM SECURE.</div>
+            <button class="final-btn" onclick="window.location.href='drift.html'">PROCEED TO FINALE</button>
+        </div>
+    </div>
+
+    <footer>
+        <div class="built-by">SYSTEM ARCHITECT: DOT CLUB</div>
+        <div class="socials">
+            <span>COMMS LINK:</span>
+            <i class="fab fa-instagram"></i>
+            <i class="fab fa-linkedin"></i>
+        </div>
+    </footer>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+
+    <script>
+
+        window.addEventListener('DOMContentLoaded', () => {
+            startGame(); 
+        });
+
+        // CONFIG
+        const TOTAL_STEPS = 10;
+        const STEP_Z = 400; 
+        const MAX_TIME = 300; // 5 Minutes
+
+        // FIREBASE SETUP
+        const firebaseConfig = { apiKey: "AIzaSyAWZVrwf2Xw6zITpSMbAg_Eq3t6lCMl-W0", authDomain: "vyuh-fb895.firebaseapp.com", projectId: "vyuh-fb895", storageBucket: "vyuh-fb895.firebasestorage.app", messagingSenderId: "506695583246", appId: "1:506695583246:web:3998ad1468f5c48eb21e5f" };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // QUESTIONS
+        const questions = [
+            { q: "Is the speed of light approx 300,000 km/s?", type: "yn", ans: true },
+            { q: "Which planet is known as the Red Planet?", type: "mcq", opts: ["Venus", "Mars", "Jupiter"], ans: 1 },
+            { q: "Does sound travel faster in space than air?", type: "yn", ans: false },
+            { q: "Closest star to Earth?", type: "mcq", opts: ["Proxima Centauri", "Sun", "Sirius"], ans: 1 },
+            { q: "Is a light-year a unit of time?", type: "yn", ans: false },
+            { q: "Event Horizon is associated with?", type: "mcq", opts: ["Stars", "Black Holes", "Comets"], ans: 1 },
+            { q: "Can we see the dark side of the moon from Earth?", type: "yn", ans: false },
+            { q: "Galaxy we reside in?", type: "mcq", opts: ["Andromeda", "Milky Way", "Triangulum"], ans: 1 },
+            { q: "Is Pluto a major planet?", type: "yn", ans: false },
+            { q: "Navigate: Binary 101 equals?", type: "mcq", opts: ["3", "5", "7"], ans: 1 }
+        ];
+
+        // STATE
+        let currentStep = 0;
+        let lives = 3;
+        let pathData = [];
+        let isMoving = false;
+        let isGameActive = false;
+        let timeRemaining = MAX_TIME;
+        let timeElapsed = 0;
+        let timerInterval;
+
+        // DOM ELEMENTS
+        const bridge = document.getElementById('bridge');
+        const qModal = document.getElementById('q-modal');
+        const analyzeBtn = document.getElementById('analyze-btn');
+        const endScreen = document.getElementById('end-screen');
+        const timerEl = document.getElementById('timer');
+
+        // --- INIT & START ---
+        function initSetup() {
+            generatePath();
+            renderBridge();
+            initPortalSparks();
+            initGalaxyBg(); // Restored complex BG
+        }
+
+        function startGame() {
+            isGameActive = true;
+            startTimer();
+        }
+
+        function generatePath() { 
+            for(let i=0; i<TOTAL_STEPS; i++) pathData.push(Math.random()>0.5?1:0); 
+        }
+
+        // Automatically start the game when the page loads
+        
+
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                if(!isGameActive) return;
+                timeRemaining--;
+                timeElapsed++;
+                const m = Math.floor(timeRemaining / 60).toString().padStart(2, '0');
+                const s = (timeRemaining % 60).toString().padStart(2, '0');
+                timerEl.innerText = `${m}:${s}`;
+
+                if(timeRemaining <= 0) {
+                    endGame("BACKUP"); // Timeout -> Backup arrives
+                }
+            }, 1000);
+        }
+
+        // --- BRIDGE RENDERING ---
+        function renderBridge() {
+            for(let i=0; i<TOTAL_STEPS; i++) {
+                const row = document.createElement('div');
+                row.className = 'step-row';
+                row.style.transform = `translateZ(${-i * STEP_Z}px)`;
+                row.id = `row-${i}`;
+                row.appendChild(createTile(i, 0, "L"));
+                row.appendChild(createTile(i, 1, "R"));
+                bridge.appendChild(row);
+            }
+            document.querySelector('.portal-wrapper').style.transform = `translateZ(${-(TOTAL_STEPS * STEP_Z) - 800}px)`;
+        }
+
+        function createTile(i, side, text) {
+            const tile = document.createElement('div');
+            tile.className = 'tile'; tile.innerHTML = text;
+            tile.id = `tile-${i}-${side}`;
+            tile.onclick = () => stepClicked(i, side, tile);
+            return tile;
+        }
+
+        function initPortalSparks() {
+            const wrapper = document.getElementById('portal-wrapper');
+            for(let i=0; i<10; i++) {
+                const spark = document.createElement('div');
+                spark.className = 'spark';
+                spark.style.setProperty('--r', `${Math.random()*360}deg`);
+                spark.style.animation = `sparkFlash ${0.5 + Math.random()}s infinite ${Math.random()*2}s`;
+                wrapper.appendChild(spark);
+            }
+        }
+
+        // --- GAMEPLAY LOGIC ---
+        function stepClicked(i, side, el) {
+            if(i !== currentStep || isMoving || !isGameActive) return;
+            
+            const safe = pathData[i];
+            
+            if(side === safe) { 
+                el.classList.add('safe'); 
+                advance();
+            } else { 
+                el.classList.add('danger'); 
+                loseLife(); 
+            }
+        }
+
+        function advance() {
+            isMoving = true; 
+            analyzeBtn.disabled = true;
+            document.getElementById(`row-${currentStep}`).classList.add('passed');
+            
+            currentStep++; 
+            updateHUD();
+
+            if(currentStep >= TOTAL_STEPS) { 
+                launchSequence(); 
+            } else {
+                const zMove = currentStep * STEP_Z;
+                bridge.style.transform = `translateZ(${zMove}px) translateY(150px)`;
+                setTimeout(() => { 
+                    isMoving = false; 
+                    analyzeBtn.disabled = false; 
+                }, 800);
+            }
+        }
+
+        function loseLife() {
+            lives--;
+            const pip = document.getElementById(`life-${lives+1}`);
+            if(pip) pip.classList.add('lost');
+            
+            if(lives <= 0) {
+                endGame("BACKUP");
+            }
+        }
+
+        function updateHUD() { 
+            document.getElementById('step-num').innerText = (TOTAL_STEPS - currentStep); 
+        }
+
+        function launchSequence() {
+            isGameActive = false;
+            clearInterval(timerInterval);
+            bridge.style.transition = "transform 1.5s ease-in";
+            bridge.style.transform = `translateZ(${(TOTAL_STEPS * STEP_Z) + 4000}px) translateY(150px)`;
+            
+            setTimeout(() => {
+                endGame("WON");
+            }, 1200);
+        }
+
+        // --- END GAME HANDLER ---
+        async function endGame(status) {
+            isGameActive = false;
+            clearInterval(timerInterval);
+
+            // UI Update
+            endScreen.style.opacity = 1;
+            endScreen.style.pointerEvents = "auto";
+            
+            const title = document.getElementById('end-title');
+            const sub = document.getElementById('end-sub');
+
+            if(status === "WON") {
+                title.innerText = "HYPERJUMP INITIATED";
+                sub.innerText = "MISSION ACCOMPLISHED. TEAM SECURE.";
+            } else {
+                title.innerText = "BACKUP ARRIVED";
+                sub.innerText = "CRITICAL DAMAGE SUSTAINED. EVACUATION SUCCESSFUL.";
+            }
+
+            // Database Save
+            const teamDocId = localStorage.getItem('teamDocId') || `unknown_${Date.now()}`;
+            try {
+                await db.collection("users").doc(teamDocId).set({
+                    tiles_status: status,
+                    tiles_steps_correct: currentStep, 
+                    tiles_time_taken: timeElapsed,
+                    tiles_finished: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+            } catch(e) {
+                console.error("Save Error:", e);
+            }
+        }
+
+        // --- QUIZ LOGIC ---
+        function openQuestion() {
+            if(isMoving || !isGameActive) return;
+            const q = questions[currentStep];
+            if(!q) return; 
+            
+            document.getElementById('q-text').innerText = q.q;
+            const optsDiv = document.getElementById('q-options');
+            optsDiv.innerHTML = '';
+            
+            if(q.type === 'yn') { 
+                addOpt("YES", q.ans===true); 
+                addOpt("NO", q.ans===false); 
+            } else { 
+                q.opts.forEach((o, i) => addOpt(o, i===q.ans)); 
+            }
+            qModal.style.display = 'flex';
+        }
+
+        function addOpt(txt, isCorrect) {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn'; btn.innerText = txt;
+            btn.onclick = () => {
+                qModal.style.display = 'none';
+                if(isCorrect) {
+                    document.getElementById(`tile-${currentStep}-${pathData[currentStep]}`).classList.add('safe');
+                    analyzeBtn.disabled = true; 
+                } else { 
+                    alert("SCAN FAILED. INTERFERENCE DETECTED."); 
+                    analyzeBtn.disabled = true; 
+                }
+            };
+            document.getElementById('q-options').appendChild(btn);
+        }
+
+        // --- RESTORED COMPLEX BACKGROUND (STARS + COMETS) ---
+        function initGalaxyBg() {
+            const canvas = document.getElementById('bg-canvas');
+            const ctx = canvas.getContext('2d');
+            let w, h, cx, cy;
+            
+            const stars = [];
+            const comets = [];
+            const numStars = 200; 
+            const numComets = 4;
+            const speedBase = 1.5; 
+            
+            if (typeof speedBoost === 'undefined') window.speedBoost = 0; 
+
+            function resize() { 
+                w = canvas.width = window.innerWidth; 
+                h = canvas.height = window.innerHeight;
+                cx = w / 2; cy = h / 2;
+            }
+            window.addEventListener('resize', resize); resize();
+
+            for(let i=0; i<numStars; i++) {
+                stars.push({
+                    x: (Math.random() - 0.5) * w * 4, y: (Math.random() - 0.5) * h * 4,
+                    z: Math.random() * w, pz: Math.random() * w 
+                });
+            }
+
+            for(let i=0; i<numComets; i++) {
+                comets.push({
+                    x: (Math.random() - 0.5) * w * 3, y: (Math.random() - 0.5) * h * 3,
+                    z: (Math.random() * w) + w, 
+                    speedMultiplier: 2.5 + Math.random(), length: 300 + Math.random() * 300 
+                });
+            }
+
+            function animate() {
+                ctx.fillStyle = "#020215"; ctx.fillRect(0, 0, w, h);
+                let speed = speedBase;
+                if(window.speedBoost > 0) { speed += window.speedBoost * 5; window.speedBoost *= 0.95; }
+
+                ctx.fillStyle = "#ffffff";
+                stars.forEach(s => {
+                    s.z -= speed;
+                    if (s.z <= 0) { s.z = w; s.pz = w; s.x = (Math.random() - 0.5) * w * 4; s.y = (Math.random() - 0.5) * h * 4; }
+                    const x = (s.x / s.z) * 100 + cx;
+                    const y = (s.y / s.z) * 100 + cy;
+                    const size = (1 - s.z / w) * 2.5;
+                    const alpha = (1 - s.z / w); 
+                    if (x >= 0 && x <= w && y >= 0 && y <= h) {
+                        ctx.globalAlpha = alpha; ctx.beginPath();
+                        ctx.arc(x, y, size, 0, Math.PI * 2); ctx.fill();
+                    }
+                });
+
+                ctx.save(); ctx.lineCap = 'round';
+                comets.forEach(c => {
+                    c.z -= speed * c.speedMultiplier;
+                    if (c.z <= 0) { c.z = w * 1.5 + (Math.random() * w); c.x = (Math.random() - 0.5) * w * 2; c.y = (Math.random() - 0.5) * h * 2; }
+                    const headX = (c.x / c.z) * 100 + cx; const headY = (c.y / c.z) * 100 + cy;
+                    const tailZ = c.z + c.length; const tailX = (c.x / tailZ) * 100 + cx; const tailY = (c.y / tailZ) * 100 + cy;
+                    const alpha = Math.min(1, (1 - c.z / (w * 1.5)) * 1.5); 
+                    if (alpha > 0 && headX >= -100 && headX <= w + 100 && headY >= -100 && headY <= h + 100) {
+                        const gradient = ctx.createLinearGradient(headX, headY, tailX, tailY);
+                        gradient.addColorStop(0, `rgba(255, 255, 255, ${alpha})`); 
+                        gradient.addColorStop(1, `rgba(100, 200, 255, 0)`); 
+                        ctx.beginPath(); ctx.strokeStyle = gradient; ctx.lineWidth = 3;
+                        ctx.moveTo(headX, headY); ctx.lineTo(tailX, tailY);
+                        ctx.shadowBlur = 10; ctx.shadowColor = "rgba(0, 190, 255, 0.8)";
+                        ctx.stroke(); ctx.shadowBlur = 0; 
+                    }
+                });
+                ctx.restore(); ctx.globalAlpha = 1.0;
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        // Run
+        initSetup();
+
+    </script>
+</body>
+</html>

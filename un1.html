@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universe 1: The InfoCore Realm</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        /* --- CORE SETTINGS --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #020205;
+            color: #00ffff;
+            font-family: 'Share Tech Mono', monospace;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            perspective: 1000px;
+        }
+
+        /* --- BACKGROUND EFFECTS (The Data Realm) --- */
+        .bg-grid {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 200%;
+            background: 
+                linear-gradient(rgba(0, 255, 255, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 255, 0.1) 1px, transparent 1px);
+            background-size: 40px 40px;
+            transform: rotateX(60deg) translateY(-100px) scale(2);
+            transform-origin: 50% 0%;
+            animation: gridMove 10s linear infinite;
+            z-index: -2;
+            opacity: 0.3;
+        }
+
+        .vignette {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, transparent 0%, #000 90%);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        @keyframes gridMove {
+            0% { background-position: 0 0; }
+            100% { background-position: 0 40px; }
+        }
+
+        /* --- TITLE ANIMATION (Glitch & Reveal) --- */
+        .realm-title-container {
+            position: absolute;
+            top: 40%;
+            transform: translateY(-50%);
+            text-align: center;
+            z-index: 10;
+            transition: all 1s ease-in-out;
+        }
+
+        .realm-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 4rem;
+            font-weight: 900;
+            letter-spacing: 5px;
+            color: #fff;
+            text-shadow: 0 0 10px #00ffff, 0 0 20px #00ffff;
+            opacity: 0; /* Starts hidden */
+            animation: glitchReveal 2s forwards; /* The Reveal Animation */
+        }
+
+        .realm-subtitle {
+            font-size: 1.2rem;
+            letter-spacing: 8px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 10px;
+            opacity: 0;
+            animation: fadeIn 1s 1.5s forwards;
+        }
+
+        /* Moves title up when popup appears */
+        .realm-title-container.active {
+            top: 15%;
+            transform: scale(0.7);
+        }
+
+        /* --- THE POPUP (Mission Guidelines) --- */
+        .mission-popup {
+            position: relative;
+            width: 90%;
+            max-width: 600px;
+            background: rgba(0, 15, 30, 0.85);
+            border: 1px solid #00ffff;
+            padding: 30px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.1);
+            
+            opacity: 0;
+            transform: translateY(50px) scale(0.9);
+            transition: all 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none; /* Can't click until visible */
+        }
+
+        .mission-popup.visible {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
+            margin-top: 130px; /* Space for the title */
+        }
+
+        /* Corners for the popup */
+        .mission-popup::before, .mission-popup::after {
+            content: ''; position: absolute; width: 15px; height: 15px;
+            border: 2px solid #00ffff; transition: 0.3s;
+        }
+        .mission-popup::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+        .mission-popup::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+
+        .popup-header {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            color: #00ffff;
+            border-bottom: 1px solid rgba(0, 255, 255, 0.3);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+        }
+
+        .guidelines-list {
+            list-style: none;
+            text-align: left;
+            margin-bottom: 30px;
+        }
+
+        .guidelines-list li {
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            color: #ccc;
+        }
+
+        .guidelines-list li span {
+            color: #00ffff;
+            font-weight: bold;
+            margin-right: 10px;
+            font-size: 1.2rem;
+        }
+
+        /* --- BUTTON STYLES --- */
+        .enter-btn {
+            background: rgba(0, 255, 255, 0.1);
+            color: #00ffff;
+            border: 1px solid #00ffff;
+            padding: 15px 50px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .enter-btn:hover {
+            background: #00ffff;
+            color: #000;
+            box-shadow: 0 0 20px #00ffff;
+        }
+
+        /* --- ANIMATION KEYFRAMES --- */
+        @keyframes glitchReveal {
+            0% { opacity: 0; clip-path: inset(50% 0 50% 0); transform: scale(1.1); }
+            20% { opacity: 1; clip-path: inset(20% 0 60% 0); }
+            40% { clip-path: inset(80% 0 5% 0); }
+            60% { clip-path: inset(10% 0 40% 0); text-shadow: -5px 0 red, 5px 0 blue; }
+            80% { clip-path: inset(0 0 0 0); transform: scale(1.05); }
+            100% { opacity: 1; clip-path: inset(0 0 0 0); transform: scale(1); text-shadow: 0 0 10px #00ffff; }
+        }
+
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+
+        /* Mobile Adjustments */
+        @media(max-width: 600px) {
+            .realm-title { font-size: 2.5rem; }
+            .mission-popup { width: 95%; padding: 20px; }
+        }
+
+        footer {
+    /* Existing styles */
+        width: 100%; 
+        padding: 20px; 
+        display: flex; 
+        justify-content: space-between; 
+        align-items: flex-end; 
+        font-size: 0.8rem; 
+        opacity: 0.7;
+
+    /* ADD THESE LINES */
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        background-color: #000; /* Important: prevents text behind it from showing through */
+        z-index: 1000; /* Ensures it sits on top of other elements */
+        }
+
+        .socials i { font-size: 1.2rem; color: #fff; margin-left: 10px; transition: 0.3s; }
+        .socials i:hover { color: #00ffff; transform: scale(1.2); }
+    </style>
+</head>
+<body>
+
+    <div class="bg-grid"></div>
+    <div class="vignette"></div>
+
+    <div class="realm-title-container" id="title-container">
+        <h1 class="realm-title">INFOCORE REALM</h1>
+        <p class="realm-subtitle">DATA. LOGIC. SURVIVAL.</p>
+    </div>
+
+    <div class="mission-popup" id="mission-popup">
+        <h2 class="popup-header">System Access Protocols</h2>
+        
+        <ul class="guidelines-list">
+            <li>
+                <span>►</span> 
+                Total Questions: <strong style="color:#fff; margin-left:5px;"> 20 Data Nodes</strong>
+            </li>
+            <li>
+                <span>►</span> 
+                Time Limit: <strong style="color:#fff; margin-left:5px;"> 5 Minutes</strong> (Total)
+            </li>
+            <li>
+                <span>►</span> 
+                Node Stability: <strong style="color:#fff; margin-left:5px;"> 20 Seconds</strong> per question
+            </li>
+            <li>
+                <span>►</span> 
+                Objective: Maximize data retrieval accuracy.
+            </li>
+        </ul>
+
+        <button class="enter-btn" onclick="enterGame()">
+            ACCESS CORE
+        </button>
+    </div>
+    <footer>
+        <div class="built-by">SYSTEM ARCHITECT: DOT CLUB</div>
+        <div class="socials">
+            <span>COMMS LINK:</span>
+            <i class="fab fa-instagram"></i>
+            <i class="fab fa-linkedin"></i>
+        </div>
+    </footer>
+
+    <script>
+        // Simple script to handle the sequence of animations
+        window.addEventListener('DOMContentLoaded', () => {
+            const titleContainer = document.getElementById('title-container');
+            const popup = document.getElementById('mission-popup');
+
+            // 1. Wait for Title Animation to finish (approx 2.5 seconds)
+            setTimeout(() => {
+                // 2. Move Title Up
+                titleContainer.classList.add('active');
+                
+                // 3. Show Popup
+                setTimeout(() => {
+                    popup.classList.add('visible');
+                }, 500); // Small delay after title moves
+            }, 2500);
+        });
+
+        function enterGame() {
+            // Functionality to be added later
+            console.log("Entering the Core...");
+            window.location.href = 'un1ques.html';
+        }
+    </script>
+</body>
+</html>

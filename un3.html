@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universe 3: Dystopian Realm</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@900&family=Black+Ops+One&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        /* --- CORE SETTINGS --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            /* Deeper, darker rustic orange gradient */
+            background: radial-gradient(circle at 50% 30%, #3e1e14 0%, #26120a 45%, #000000 100%);
+            color: #ff5722; /* Rustic Orange */
+            font-family: 'Share Tech Mono', monospace;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            perspective: 1000px;
+        }
+
+        /* --- BACKGROUND PARTICLES (Ash & Embers) --- */
+        #debris-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            opacity: 0.8;
+            pointer-events: none;
+        }
+
+        .fog-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to bottom, rgba(255, 87, 34, 0.1), transparent 80%);
+            z-index: 1;
+            pointer-events: none;
+            mix-blend-mode: overlay;
+        }
+
+        /* --- TITLE ANIMATION --- */
+        .realm-title-container {
+            position: absolute;
+            top: 45%;
+            transform: translateY(-50%);
+            text-align: center;
+            z-index: 10;
+            width: 100%;
+            transition: all 1.2s cubic-bezier(0.19, 1, 0.22, 1);
+        }
+
+        .realm-title {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-size: 5rem;
+            color: #ffccbc;
+            text-shadow: 4px 4px 0px #bf360c;
+            position: relative;
+            opacity: 0;
+            letter-spacing: 5px;
+            text-transform: uppercase;
+        }
+
+        .realm-title.glitch-active {
+            opacity: 1;
+            animation: text-flicker 0.1s infinite alternate;
+        }
+
+        .realm-title::before, .realm-title::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: transparent; opacity: 0.8;
+        }
+
+        .realm-title.glitch-active::before {
+            color: #ff5722; z-index: -1;
+            animation: glitch-anim-1 2.5s infinite linear alternate-reverse;
+        }
+
+        .realm-title.glitch-active::after {
+            color: #ffffff; z-index: -2;
+            animation: glitch-anim-2 3s infinite linear alternate-reverse;
+        }
+
+        .realm-subtitle {
+            font-family: 'Black Ops One', cursive;
+            font-size: 1.5rem;
+            letter-spacing: 8px;
+            color: #ffab91;
+            margin-top: 15px;
+            opacity: 0;
+            text-shadow: 0 0 10px rgba(255, 87, 34, 0.5);
+            transition: opacity 1s;
+        }
+
+        .realm-subtitle.visible { opacity: 1; }
+
+        /* --- TITLE MOVES TO TOP --- */
+        .realm-title-container.active {
+            top: 10%; /* Stays at top */
+            transform: scale(0.7);
+        }
+
+        /* --- POPUP (Compact Layout) --- */
+        .mission-popup {
+            position: relative;
+            width: 85%;
+            max-width: 750px;
+            background: linear-gradient(135deg, #1a1a1a, #2d2d2d); 
+            border: 2px solid #bf360c; 
+            border-top: 5px solid #ff5722;
+            padding: 30px; /* Reduced padding */
+            box-shadow: 0 0 60px rgba(191, 54, 12, 0.3), inset 0 0 50px rgba(0,0,0,0.9);
+            z-index: 20;
+            opacity: 0;
+            transform: translateY(30px) scale(0.95);
+            transition: all 0.8s ease-out;
+            pointer-events: none;
+            
+            /* Sits nicely below the title without covering it */
+            margin-top: 80px; 
+            
+            background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .mission-popup.visible {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
+        }
+
+        .popup-header {
+            font-family: 'Black Ops One', cursive;
+            font-size: 1.8rem;
+            color: #ff5722;
+            border-bottom: 2px dashed #5d4037;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px #ff5722;
+            text-align: center;
+        }
+
+        .guidelines-text {
+            color: #d7ccc8;
+            font-size: 1rem;
+            margin-bottom: 20px;
+            line-height: 1.5;
+            text-align: center;
+        }
+
+        /* --- FOOTER LAYOUT (Left: Tesseract, Right: Button) --- */
+        .popup-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end; /* Align bottom */
+            margin-top: 10px;
+            padding-top: 10px;
+        }
+
+        /* Tesseract Container (Left Side) */
+        .footer-left {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .preview-label {
+            font-size: 0.8rem;
+            color: #ffab91;
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+        }
+
+        /* Scaled down Tesseract for the corner */
+        .tesseract-container {
+            width: 80px;
+            height: 80px;
+            perspective: 600px;
+            margin-left: 10px; /* Offset slightly */
+            transform: translate(150px, 0px);
+        }
+
+        .cube {
+            width: 40px;
+            height: 40px;
+            position: relative;
+            transform-style: preserve-3d;
+            animation: spin 5s infinite linear;
+        }
+
+        .cube div {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border: 2px solid #ff5722; 
+            background: rgba(255, 87, 34, 0.1);
+            box-shadow: 0 0 10px rgba(255, 87, 34, 0.5);
+        }
+
+        .cube::after {
+            content: '';
+            position: absolute;
+            top: 10px; left: 10px;
+            width: 20px; height: 20px;
+            background: rgba(255, 255, 255, 0.8);
+            transform: translateZ(20px);
+            box-shadow: 0 0 15px white;
+            animation: pulse 1s infinite alternate;
+        }
+
+        /* Faces logic remains same, just resized via width/height above */
+        .front  { transform: rotateY(0deg) translateZ(20px); }
+        .back   { transform: rotateY(180deg) translateZ(20px); }
+        .right  { transform: rotateY(90deg) translateZ(20px); }
+        .left   { transform: rotateY(-90deg) translateZ(20px); }
+        .top    { transform: rotateX(90deg) translateZ(20px); }
+        .bottom { transform: rotateX(-90deg) translateZ(20px); }
+
+        /* Button (Right Side) */
+        .footer-right {
+            flex: 1;
+            display: flex;
+            justify-content: flex-end;
+            padding-bottom: 10px;
+        }
+
+        .scavenge-btn {
+            background: transparent;
+            color: #ff5722;
+            border: 2px solid #ff5722;
+            padding: 12px 30px;
+            font-family: 'Black Ops One', sans-serif;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .scavenge-btn:hover {
+            background: #ff5722;
+            color: #1a052b;
+            box-shadow: 0 0 20px #ff5722;
+        }
+
+        /* --- ANIMATIONS --- */
+        @keyframes spin { from { transform: rotateX(0deg) rotateY(0deg); } to { transform: rotateX(360deg) rotateY(360deg); } }
+        @keyframes pulse { 0% { opacity: 0.5; box-shadow: 0 0 5px #ff5722; } 100% { opacity: 1; box-shadow: 0 0 25px #ff9800; } }
+        @keyframes text-flicker { 0% { opacity: 0.8; transform: skew(0deg); } 20% { opacity: 1; transform: skew(-2deg); } 40% { opacity: 0.7; transform: skew(2deg); } 100% { opacity: 1; transform: skew(0deg); } }
+        @keyframes glitch-anim-1 { 0% { clip-path: inset(20% 0 80% 0); transform: translate(-2px, 2px); } 100% { clip-path: inset(10% 0 60% 0); transform: translate(-2px, 0); } }
+        @keyframes glitch-anim-2 { 0% { clip-path: inset(10% 0 60% 0); transform: translate(2px, -2px); } 100% { clip-path: inset(70% 0 10% 0); transform: translate(2px, 0); } }
+
+        /* Mobile Adjustments */
+        @media(max-width: 600px) {
+            .realm-title { font-size: 2.8rem; }
+            .mission-popup { width: 95%; padding: 20px; margin-top: 60px; }
+            .popup-footer { flex-direction: column; align-items: center; gap: 20px; }
+            .footer-left, .footer-right { align-items: center; justify-content: center; }
+            .tesseract-container { margin-left: 0; }
+        }
+
+        /* --- UNIVERSAL FOOTER STYLES --- */
+        footer {
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            font-size: 0.8rem;
+            opacity: 0.7;
+            
+            /* Positioning */
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            z-index: 1000;
+            box-sizing: border-box; /* Crucial: Prevents width overflow */
+            
+            /* Optional: Fades the background slightly for readability */
+            background: linear-gradient(to top, #000 0%, transparent 100%);
+        }
+
+        .built-by {
+            color: #fff;
+            letter-spacing: 1px;
+        }
+
+        .socials {
+            display: flex;
+            align-items: center;
+        }
+
+        .socials span {
+            margin-right: 10px;
+            color: #fff;
+            font-size: 0.7rem;
+            letter-spacing: 1px;
+        }
+
+        .socials i {
+            font-size: 1.2rem;
+            color: #fff;
+            margin-left: 10px;
+            transition: 0.3s;
+            cursor: pointer;
+        }
+
+        /* HOVER EFFECT */
+        .socials i:hover {
+            /* Change this color to #ff6a00 for the Orange Theme pages */
+            color: #00ffff; 
+            transform: scale(1.2);
+            text-shadow: 0 0 10px currentColor;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="debris-canvas"></canvas>
+    <div class="fog-overlay"></div>
+
+    <div class="realm-title-container" id="title-container">
+        <h1 class="realm-title" id="main-title" data-text="THE DYSTOPIAN REALM">THE DYSTOPIAN REALM</h1>
+        <p class="realm-subtitle" id="subtitle">CHAOS. RUIN. RETRIEVE.</p>
+    </div>
+
+    <div class="mission-popup" id="mission-popup">
+        <h2 class="popup-header">Transmission Intercepted</h2>
+        
+        <p class="guidelines-text">
+            The city has fallen. The code is buried beneath the wreckage.
+            <br>
+            <strong style="color:#ff5722">MISSION:</strong> Scavenge the visual feed of the ruins.
+            <br>
+            <strong style="color:#ff5722">TARGET:</strong> Locate <span style="text-decoration: underline;">TWO Tesseracts</span> hidden in the chaos.
+        </p>
+
+        <div class="popup-footer">
+            
+            <div class="footer-left">
+                <span class="preview-label">TARGET SIGNATURE:</span>
+                <div class="tesseract-container">
+                    <div class="cube">
+                        <div class="front"></div>
+                        <div class="back"></div>
+                        <div class="right"></div>
+                        <div class="left"></div>
+                        <div class="top"></div>
+                        <div class="bottom"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="footer-right">
+                <button class="scavenge-btn" onclick="enterUniverse()">
+                    INITIATE SCAN
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <footer>
+        <div class="built-by">SYSTEM ARCHITECT: DOT CLUB</div>
+        <div class="socials">
+            <span>COMMS LINK:</span>
+            <i class="fab fa-instagram"></i>
+            <i class="fab fa-linkedin"></i>
+        </div>
+    </footer>
+
+    <script>
+        // --- 1. SEQUENCE LOGIC ---
+        window.addEventListener('DOMContentLoaded', () => {
+            const title = document.getElementById('main-title');
+            const subtitle = document.getElementById('subtitle');
+            const titleContainer = document.getElementById('title-container');
+            const popup = document.getElementById('mission-popup');
+
+            // 1. Glitch Reveal (0.5s)
+            setTimeout(() => { title.classList.add('glitch-active'); }, 500);
+
+            // 2. Subtitle (1.5s)
+            setTimeout(() => { subtitle.classList.add('visible'); }, 1500);
+
+            // 3. Move Title Up & Show Popup (3.0s)
+            setTimeout(() => {
+                title.style.animation = "none"; 
+                titleContainer.classList.add('active');
+                
+                setTimeout(() => {
+                    popup.classList.add('visible');
+                }, 600); 
+            }, 3000);
+        });
+
+        function enterUniverse() {
+            window.location.href = 'un3ques.html';
+        }
+
+        // --- 2. DEBRIS PARTICLES ---
+        const canvas = document.getElementById('debris-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let particles = [];
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Debris {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.speedY = Math.random() * 2 + 0.5; 
+                this.speedX = (Math.random() - 0.5) * 1.5;
+                this.size = Math.random() * 3 + 1;
+                const isEmber = Math.random() > 0.9; 
+                if (isEmber) {
+                    this.color = `rgba(255, 87, 34, ${Math.random() * 0.8 + 0.2})`;
+                    this.glow = true;
+                } else {
+                    this.color = `rgba(100, 100, 100, ${Math.random() * 0.5 + 0.1})`;
+                    this.glow = false;
+                }
+            }
+            update() {
+                this.y += this.speedY;
+                this.x += this.speedX;
+                if (this.y > height) { this.y = -10; this.x = Math.random() * width; }
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.rect(this.x, this.y, this.size, this.size);
+                ctx.fillStyle = this.color;
+                if (this.glow) { ctx.shadowBlur = 10; ctx.shadowColor = "orange"; } 
+                else { ctx.shadowBlur = 0; }
+                ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            for (let i = 0; i < 150; i++) particles.push(new Debris());
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animate);
+        }
+
+        initParticles();
+        animate();
+    </script>
+</body>
+</html>

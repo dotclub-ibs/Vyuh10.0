@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ASTRO-DRIFT: TACTICAL</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* --- GLOBAL RESET & CORE --- */
+        body {
+            margin: 0; padding: 0;
+            background-color: #050505; color: #fff;
+            font-family: 'Share Tech Mono', 'Courier New', monospace;
+            overflow: hidden; touch-action: none;
+        }
+
+        #game-container {
+            position: relative; width: 100vw; height: 100vh; overflow: hidden;
+            background: radial-gradient(circle at center, #0b0b1a 0%, #000000 100%);
+        }
+
+        canvas { display: block; width: 100%; height: 100%; }
+
+        /* --- UI LAYER (Menu & Overlays) --- */
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: rgba(0, 0, 0, 0.85); z-index: 20; text-align: center;
+            backdrop-filter: blur(5px); transition: opacity 0.8s;
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3.5rem; color: #00ffff;
+            text-shadow: 0 0 25px rgba(0, 255, 255, 0.8);
+            margin: 0 0 20px 0; text-transform: uppercase; letter-spacing: 8px;
+            animation: glitchTitle 3s infinite alternate;
+        }
+
+        @keyframes glitchTitle {
+            0% { text-shadow: 2px 2px #ff0055, -2px -2px #00ffff; transform: scale(1); }
+            50% { text-shadow: -2px 2px #ff0055, 2px -2px #00ffff; transform: scale(1.02); }
+            100% { text-shadow: 2px -2px #ff0055, -2px 2px #00ffff; transform: scale(1); }
+        }
+
+        /* --- MISSION POPUP --- */
+        .mission-box {
+            position: relative; width: 90%; max-width: 650px;
+            background: rgba(5, 10, 20, 0.9); border: 1px solid rgba(0, 255, 255, 0.3);
+            margin: 20px 0 40px 0; padding: 0; overflow: hidden;
+            box-shadow: 0 0 40px rgba(0, 255, 255, 0.1), inset 0 0 40px rgba(0, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            clip-path: polygon(0 0, 100% 0, 100% 85%, 95% 100%, 5% 100%, 0 85%);
+        }
+
+        .mission-bg-grid {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: linear-gradient(rgba(0, 255, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 255, 255, 0.05) 1px, transparent 1px);
+            background-size: 20px 20px; z-index: -1;
+        }
+
+        .scanline {
+            position: absolute; top: 0; left: 0; width: 100%; height: 5px;
+            background: linear-gradient(to bottom, transparent, rgba(0, 255, 255, 0.8), transparent);
+            animation: scanMove 4s linear infinite; opacity: 0.6; pointer-events: none; z-index: 5;
+        }
+        @keyframes scanMove { 0% { top: -10%; } 100% { top: 110%; } }
+
+        .mission-header {
+            background: rgba(0, 255, 255, 0.1); border-bottom: 1px solid rgba(0, 255, 255, 0.3);
+            padding: 15px 25px; display: flex; justify-content: space-between; align-items: center;
+        }
+        .header-title { font-family: 'Orbitron', sans-serif; font-size: 1.1rem; color: #fff; letter-spacing: 2px; font-weight: bold; text-shadow: 0 0 10px rgba(0,255,255,0.5); }
+        .header-status { font-size: 0.8rem; color: #00ff66; letter-spacing: 1px; animation: blinkStatus 1s infinite; }
+        @keyframes blinkStatus { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+        .mission-content { padding: 25px 30px 40px 30px; text-align: left; }
+
+        .data-row {
+            display: flex; align-items: flex-start; margin-bottom: 20px;
+            border-left: 2px solid rgba(255, 255, 255, 0.1); padding-left: 15px; transition: 0.3s;
+            opacity: 0; transform: translateX(-20px);
+        }
+        .data-row:hover { border-left: 2px solid #00ffff; background: linear-gradient(90deg, rgba(0,255,255,0.05), transparent); }
+
+        .icon-box { width: 40px; font-size: 1.4rem; display: flex; align-items: center; justify-content: center; margin-right: 15px; margin-top: 2px; }
+        .data-text { font-size: 1rem; color: #ccc; line-height: 1.5; }
+        .data-label { font-size: 0.75rem; color: rgba(0, 255, 255, 0.7); display: block; margin-bottom: 4px; letter-spacing: 2px; font-weight: bold; }
+
+        .val-cyan { color: #00ffff; font-weight: bold; text-shadow: 0 0 8px rgba(0,255,255,0.5); }
+        .val-red { color: #ff0055; font-weight: bold; text-shadow: 0 0 8px rgba(255,0,85,0.5); }
+        .val-green { color: #00ff66; font-weight: bold; text-shadow: 0 0 8px rgba(0,255,100,0.5); }
+
+        .corner-dec { position: absolute; width: 10px; height: 10px; border: 2px solid #00ffff; z-index: 10; opacity: 0.8; }
+        .tl { top: 10px; left: 10px; border-right: 0; border-bottom: 0; }
+        .tr { top: 10px; right: 10px; border-left: 0; border-bottom: 0; }
+        .bl { bottom: 15px; left: 15px; border-right: 0; border-top: 0; }
+        .br { bottom: 15px; right: 15px; border-left: 0; border-top: 0; }
+
+        /* --- HUD --- */
+        .hud { position: absolute; z-index: 10; font-weight: bold; text-shadow: 2px 2px 0 #000; pointer-events: none; font-family: 'Orbitron', sans-serif; }
+        #score-display { top: 20px; left: 20px; font-size: 1.2rem; color: #fff; }
+        #attempts-display { top: 45px; left: 20px; font-size: 0.9rem; color: #aaa; }
+
+        #health-container { position: absolute; top: 20px; right: 20px; width: 150px; height: 15px; background: #222; border: 2px solid #555; transform: skewX(-15deg); overflow: hidden; z-index: 10; }
+        #health-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #ff0055, #ffaa00, #00ff66); background-size: 200% 100%; background-position: 100% 0; transition: width 0.2s, background-position 0.5s; }
+        #warp-container { position: absolute; top: 50px; right: 20px; width: 150px; height: 15px; background: #222; border: 2px solid #555; transform: skewX(-15deg); overflow: hidden; z-index: 10; }
+        #warp-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #0055ff, #00ffff); box-shadow: 0 0 10px #00ffff; transition: width 0.3s; }
+        #warp-text { position: absolute; top: 70px; right: 20px; font-size: 0.8rem; color: #00ffff; text-transform: uppercase; }
+
+        #warp-btn { position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%); background: rgba(0, 255, 255, 0.2); border: 2px solid #00ffff; color: #fff; padding: 15px 30px; font-size: 1.2rem; font-weight: bold; font-family: 'Orbitron'; text-transform: uppercase; cursor: pointer; pointer-events: auto; box-shadow: 0 0 20px #00ffff; z-index: 18; animation: pulse 1s infinite; display: none; }
+        @keyframes pulse { 0% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.1); } 100% { transform: translateX(-50%) scale(1); } }
+
+        #controls-layer { position: absolute; bottom: 60px; left: 0; width: 100%; display: flex; justify-content: center; z-index: 15; pointer-events: auto; }
+        .slider-container { width: 85%; position: relative; }
+        input[type=range] { -webkit-appearance: none; width: 100%; height: 6px; background: rgba(0, 255, 255, 0.2); border: 1px solid rgba(0, 255, 255, 0.5); border-radius: 3px; outline: none; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 50px; height: 50px; background: rgba(0,0,0,0.8); border: 2px solid #00ffff; border-radius: 50%; box-shadow: 0 0 20px #00ffff; }
+
+        button.main-btn { background: transparent; color: #00ffff; border: 2px solid #00ffff; padding: 18px 50px; font-size: 1.4rem; font-family: 'Orbitron', sans-serif; cursor: pointer; text-transform: uppercase; position: relative; overflow: hidden; box-shadow: 0 0 20px rgba(0, 255, 255, 0.2); transition: 0.3s; font-weight: 900; }
+        button.main-btn::before { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(0, 255, 255, 0.4), transparent); transition: 0.5s; }
+        button.main-btn:hover { background: #00ffff; color: #000; box-shadow: 0 0 50px #00ffff; }
+        button.main-btn:hover::before { left: 100%; }
+        
+        .no-display { display: none !important; }
+        #damage-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 8; transition: box-shadow 0.1s; }
+        .hidden { display: none !important; }
+
+        /* --- FINAL SCREENS --- */
+        #final-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #fff; z-index: 5000; opacity: 0; pointer-events: none;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            transition: opacity 2s ease-in;
+        }
+        .final-msg { font-family: 'Orbitron', sans-serif; color: #000; font-size: 4rem; font-weight: 900; margin-bottom: 10px; letter-spacing: 5px; text-align: center; }
+        .final-sub { font-family: 'Share Tech Mono', monospace; color: #333; font-size: 1.5rem; letter-spacing: 2px; }
+
+        /* --- UNIVERSAL FOOTER --- */
+        footer { width: 100%; padding: 20px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 0.8rem; opacity: 0.7; position: fixed; bottom: 0; left: 0; z-index: 1000; box-sizing: border-box; background: linear-gradient(to top, #000 0%, transparent 100%); }
+        .built-by { color: #fff; letter-spacing: 1px; }
+        .socials { display: flex; align-items: center; }
+        .socials span { margin-right: 10px; color: #fff; font-size: 0.7rem; letter-spacing: 1px; }
+        .socials i { font-size: 1.2rem; color: #fff; margin-left: 10px; transition: 0.3s; cursor: pointer; }
+        .socials i:hover { color: #00ffff; transform: scale(1.2); text-shadow: 0 0 10px currentColor; }
+
+        @media(max-width: 600px) {
+            h1 { font-size: 2.5rem; }
+            .mission-box { width: 95%; margin-top: 10px; }
+            .data-text { font-size: 0.9rem; }
+            button.main-btn { padding: 15px 30px; font-size: 1.1rem; }
+        }
+
+        /* ========================================
+           UPGRADED FEEDBACK STYLES (MATCHES WHITE THEME)
+        ========================================
+        */
+
+        /* --- 1. The Trigger Button (White Theme) --- */
+        #feedback-trigger-btn {
+            position: fixed; bottom: 80px; left: 50%; 
+            transform: translateX(-50%) translateY(150px); /* Start hidden */
+            background: rgba(255, 255, 255, 0.9);
+            border: 2px solid #000;
+            padding: 12px 30px;
+            border-radius: 50px;
+            display: flex; align-items: center; gap: 15px;
+            cursor: pointer; z-index: 6000;
+            opacity: 0; pointer-events: none;
+            transition: all 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        #feedback-trigger-btn.visible { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+        
+        #feedback-trigger-btn:hover { transform: translateX(-50%) scale(1.05); box-shadow: 0 15px 40px rgba(0,0,0,0.3); }
+
+        .trig-icon { font-size: 1.2rem; color: #000; transition: 0.3s; }
+        .trig-text { display: flex; flex-direction: column; text-align: left; }
+        .trig-sub { font-size: 0.7rem; color: #555; letter-spacing: 1px; font-weight: bold; }
+        .trig-main { font-family: 'Orbitron'; font-size: 1.1rem; color: #000; font-weight: 900; letter-spacing: 1px; }
+
+        /* --- 2. The Modal Overlay --- */
+        .feedback-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.85); /* Light overlay */
+            backdrop-filter: blur(15px);
+            z-index: 7000;
+            display: flex; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+        }
+        .feedback-overlay.active { opacity: 1; pointer-events: all; }
+
+        /* --- 3. The InfoCore Card (Clean Light Mode) --- */
+        .infocore-card {
+            width: 90%; max-width: 500px;
+            background: #fff;
+            border: 1px solid #ddd;
+            position: relative;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            transform: scale(0.9) translateY(20px);
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            overflow: hidden;
+            text-align: center;
+        }
+        .feedback-overlay.active .infocore-card { transform: scale(1) translateY(0); }
+
+        .close-fb { position: absolute; top: 20px; right: 25px; color: #999; font-size: 28px; cursor: pointer; z-index: 10; transition: 0.3s; }
+        .close-fb:hover { color: #000; transform: scale(1.1); }
+
+        /* Header */
+        .fb-header { margin-bottom: 30px; }
+        .fb-logos { display: flex; justify-content: center; align-items: center; gap: 20px; margin-bottom: 15px; }
+        .logo-hex { 
+            width: 80px; height: 80px; /* Increased Size */
+            object-fit: contain; 
+            filter: drop-shadow(0 5px 10px rgba(0,0,0,0.1));
+            transition: transform 0.3s;
+        }
+        .logo-hex:hover { transform: scale(1.1); }
+        .logo-line { height: 2px; width: 40px; background: #ddd; }
+        
+        .fb-title { font-family: 'Orbitron'; font-size: 2rem; color: #000; margin: 0; letter-spacing: 2px; font-weight: 900; }
+        .fb-subtitle { font-size: 0.9rem; color: #666; margin-top: 5px; letter-spacing: 3px; font-weight: bold; }
+
+        /* --- 4. The Stars (Modern) --- */
+        .star-wrapper { display: flex; justify-content: center; gap: 12px; margin-bottom: 10px; }
+        .cyber-star { 
+            width: 40px; height: 40px; fill: #eee; 
+            stroke: #ddd; stroke-width: 1; cursor: pointer; transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+        }
+        .cyber-star:hover { transform: scale(1.3) rotate(15deg); }
+
+        /* Colors */
+        .cyber-star.hovered { fill: #ddd; }
+        .star-wrapper[data-rating="1"] .cyber-star.active, .star-wrapper[data-rating="2"] .cyber-star.active { fill: #ff4757; stroke: #ff4757; }
+        .star-wrapper[data-rating="3"] .cyber-star.active { fill: #ffa502; stroke: #ffa502; }
+        .star-wrapper[data-rating="4"] .cyber-star.active, .star-wrapper[data-rating="5"] .cyber-star.active { fill: #2ed573; stroke: #2ed573; }
+
+        .rating-text-feedback { font-size: 0.9rem; height: 20px; margin: 10px 0 30px 0; color: #888; letter-spacing: 1px; font-weight: bold; }
+
+        /* --- 5. Inputs & Button --- */
+        .input-group { position: relative; width: 100%; margin-bottom: 25px; }
+        .fb-input {
+            width: 100%; height: 100px;
+            background: #f8f9fa; border: 2px solid #eee;
+            border-radius: 12px; color: #333; padding: 15px;
+            font-family: 'Share Tech Mono'; font-size: 1rem;
+            resize: none; outline: none; transition: 0.3s;
+            box-sizing: border-box;
+        }
+        .fb-input:focus { border-color: #000; background: #fff; box-shadow: 0 5px 20px rgba(0,0,0,0.05); }
+
+        .fb-submit {
+            width: 100%; padding: 16px;
+            background: #000; color: #fff; border: none;
+            border-radius: 12px;
+            font-family: 'Orbitron'; font-weight: bold; letter-spacing: 2px;
+            cursor: pointer; transition: 0.3s;
+            text-transform: uppercase; font-size: 1.1rem;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+        .fb-submit:hover { transform: translateY(-3px); box-shadow: 0 15px 30px rgba(0,0,0,0.2); }
+
+        /* Socials */
+        .fb-footer { display: flex; justify-content: center; gap: 20px; margin-top: 30px; border-top: 1px solid #eee; padding-top: 20px; }
+        .fb-social-icons a { 
+            color: #ccc; font-size: 1.5rem; transition: 0.3s;
+            display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: #f8f9fa;
+        }
+        .fb-social-icons a:hover { color: #fff; background: #000; transform: translateY(-3px); }
+
+    </style>
+</head>
+<body>
+
+    <div id="damage-overlay"></div>
+
+    <div class="hud" id="score-display">DIST: <span id="score-val">0</span>/500 LY</div>
+    <div class="hud" id="attempts-display">SHIPS LEFT: <span id="attempts-val">3</span></div>
+    
+    <div id="health-container"><div id="health-fill"></div></div>
+    <div id="warp-container"><div id="warp-fill"></div></div>
+    <div class="hud" id="warp-text">WARP CHARGE</div>
+
+    <button id="warp-btn" onclick="activateWarp()">WARP READY [PRESS ENTER]</button>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="controls-layer" class="hidden">
+            <div class="slider-container">
+                <input type="range" id="ship-slider" min="0" max="100" value="50">
+            </div>
+        </div>
+        
+        <div id="ui-layer">
+            <h1 id="ui-title">ASTRO-DRIFT</h1>
+            
+            <div class="mission-box">
+                <div class="mission-bg-grid"></div>
+                <div class="scanline"></div>
+                <div class="corner-dec tl"></div>
+                <div class="corner-dec tr"></div>
+                <div class="corner-dec bl"></div>
+                <div class="corner-dec br"></div>
+
+                <div class="mission-header">
+                    <span class="header-title">TACTICAL BRIEFING</span>
+                    <span class="header-status">● LIVE FEED</span>
+                </div>
+
+                <div class="mission-content">
+                    <div class="data-row">
+                        <div class="icon-box"><i class="fas fa-flag-checkered" style="color:#00ffff;"></i></div>
+                        <div class="text-box">
+                            <span class="data-label">PRIMARY OBJECTIVE</span>
+                            <span class="data-text">Reach sector limit. Distance: <span class="val-cyan">500 Light Years</span>.</span>
+                        </div>
+                    </div>
+                    <div class="data-row">
+                        <div class="icon-box"><i class="fas fa-exclamation-triangle" style="color:#ff0055;"></i></div>
+                        <div class="text-box">
+                            <span class="data-label">THREAT ASSESSMENT</span>
+                            <span class="data-text">Avoid <span class="val-red">Asteroids</span>. Intercept Alien Hostiles.</span>
+                        </div>
+                    </div>
+                    <div class="data-row" style="border-left: 2px solid #00ff66;">
+                        <div class="icon-box"><i class="fas fa-microchip" style="color:#00ff66;"></i></div>
+                        <div class="text-box">
+                            <span class="data-label">SIDE MISSION</span>
+                            <span class="data-text">Destroy <span class="val-green">5 UFOs</span> to charge <span class="val-cyan">WARP DRIVE</span>.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button class="main-btn" id="action-btn" onclick="initSystem()">LAUNCH MISSION</button>
+        </div>
+    </div>
+
+    <div id="final-screen">
+        <div class="final-msg">MISSION COMPLETE</div>
+        <div class="final-sub">KUDOS, THE JEDI TEAM</div>
+    </div>
+
+    <div id="feedback-trigger-btn">
+        <div class="trig-icon"><i class="fas fa-comment-dots"></i></div>
+        <div class="trig-text">
+            <span class="trig-sub">COMPLETE MISSION LOG</span>
+            <span class="trig-main">GIVE FEEDBACK</span>
+        </div>
+    </div>
+
+    <div class="feedback-overlay" id="feedback-modal">
+        <div class="infocore-card">
+            <span class="close-fb" onclick="closeFeedbackModal()">&times;</span>
+            
+            <div class="fb-header">
+                <div class="fb-logos">
+                    <img src="https://i.postimg.cc/XqD2M1Hc/Dot-transparent.png" class="logo-hex" alt="Club Logo">
+                    <div class="logo-line"></div>
+                    <img src="https://i.postimg.cc/J0gQYD06/Vyuh-Transparent.png" class="logo-hex" alt="Event Logo">
+                </div>
+                <h3 class="fb-title">RATE MISSION</h3>
+                <p class="fb-subtitle">YOUR INPUT MATTERS</p>
+            </div>
+            
+            <div class="star-wrapper" id="star-container" data-rating="0">
+                <svg class="cyber-star" viewBox="0 0 24 24" data-value="1"><path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z"/></svg>
+                <svg class="cyber-star" viewBox="0 0 24 24" data-value="2"><path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z"/></svg>
+                <svg class="cyber-star" viewBox="0 0 24 24" data-value="3"><path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z"/></svg>
+                <svg class="cyber-star" viewBox="0 0 24 24" data-value="4"><path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z"/></svg>
+                <svg class="cyber-star" viewBox="0 0 24 24" data-value="5"><path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z"/></svg>
+            </div>
+
+            <p id="rating-label" class="rating-text-feedback">TAP A STAR TO RATE</p>
+
+            <div class="input-group">
+                <textarea class="fb-input" id="fb-text" placeholder="Share your experience..."></textarea>
+            </div>
+            
+            <button class="fb-submit" onclick="saveFeedback()">
+                SUBMIT LOG
+            </button>
+
+            <div class="fb-footer">
+                <div class="fb-social-icons">
+                    <a href="https://www.instagram.com/dotclub_ibs/?igsh=ejZmbnlvOXRxZnFk#"><i class="fab fa-linkedin-in"></i></a>
+                    <a href="https://www.linkedin.com/in/dotclub-ibs "><i class="fab fa-instagram"></i></a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <div class="built-by">SYSTEM ARCHITECT: DOT CLUB</div>
+        <div class="socials">
+            <span>COMMS LINK:</span>
+            <i class="fab fa-instagram"></i>
+            <i class="fab fa-linkedin"></i>
+        </div>
+    </footer>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+
+    <script>
+        // ==========================================
+        // 1. FIREBASE CONFIGURATION & INIT
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyAWZVrwf2Xw6zITpSMbAg_Eq3t6lCMl-W0",
+            authDomain: "vyuh-fb895.firebaseapp.com",
+            projectId: "vyuh-fb895",
+            storageBucket: "vyuh-fb895.firebasestorage.app",
+            messagingSenderId: "506695583246",
+            appId: "1:506695583246:web:3998ad1468f5c48eb21e5f"
+        };
+
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const db = firebase.firestore();
+
+        // ==========================================
+        // 2. GAME VARIABLES & SETUP
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        const earthImage = new Image();
+        earthImage.src = 'https://pngimg.com/uploads/earth/earth_PNG39.png'; 
+
+        const uiLayer = document.getElementById('ui-layer');
+        const uiTitle = document.getElementById('ui-title');
+        const uiBtn = document.getElementById('action-btn');
+        const slider = document.getElementById('ship-slider');
+        const controlsLayer = document.getElementById('controls-layer');
+        const scoreEl = document.getElementById('score-val');
+        const attemptsEl = document.getElementById('attempts-val');
+        const healthFill = document.getElementById('health-fill');
+        const warpFill = document.getElementById('warp-fill');
+        const warpBtn = document.getElementById('warp-btn');
+        const damageOverlay = document.getElementById('damage-overlay');
+        const finalScreen = document.getElementById('final-screen');
+
+        let width, height;
+        let isPlaying = false;
+        let gameMode = 'MENU'; 
+        let attemptsLeft = 3;
+        let score = 0; 
+        let rawDistance = 0; 
+        let health = 100;
+        let gameSpeed = 7;
+        let tiltX = 0;
+        let shipX = 0;
+        let isUsingSlider = false;
+
+        let killCount = 0;
+        let isWarpReady = false;
+        let isWarping = false;
+        let warpDistanceRemaining = 0;
+
+        let player = { x: 0, y: 0, width: 40, height: 60, cooldown: 0 };
+        let asteroids = [];
+        let enemies = [];
+        let bullets = []; 
+        let enemyBullets = []; 
+        let stars = [];
+        let particles = [];
+        let earthY = -1000;
+        let earthRotation = 0;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const uiRows = document.querySelectorAll('.data-row');
+            uiRows.forEach((row, index) => {
+                setTimeout(() => {
+                    row.style.transition = 'all 0.5s ease';
+                    row.style.opacity = '1';
+                    row.style.transform = 'translateX(0)';
+                }, 300 + (index * 200)); 
+            });
+        });
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            player.x = width / 2;
+            player.y = height - 160;
+            shipX = width / 2;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        slider.addEventListener('mousedown', () => isUsingSlider = true);
+        slider.addEventListener('touchstart', () => isUsingSlider = true);
+        slider.addEventListener('input', () => isUsingSlider = true);
+        slider.addEventListener('touchend', () => isUsingSlider = false);
+        slider.addEventListener('mouseup', () => isUsingSlider = false);
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === "Enter" && isWarpReady && isPlaying) {
+                activateWarp();
+            }
+        });
+
+        function initSystem() {
+            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                DeviceOrientationEvent.requestPermission()
+                    .then(r => { if (r === 'granted') window.addEventListener('deviceorientation', e => tiltX = e.gamma || 0); startSession(); })
+                    .catch(() => startSession());
+            } else {
+                window.addEventListener('deviceorientation', e => tiltX = e.gamma || 0);
+                window.addEventListener('keydown', e => { if(e.key==="ArrowLeft") tiltX=-45; if(e.key==="ArrowRight") tiltX=45; });
+                window.addEventListener('keyup', () => tiltX = 0);
+                startSession();
+            }
+        }
+
+        function startSession() { attemptsLeft = 3; attemptsEl.innerText = attemptsLeft; startRun(); }
+
+        function startRun() {
+            score = 0; rawDistance = 0; health = 100; gameSpeed = 7;
+            killCount = 0; isWarpReady = false; isWarping = false;
+            updateWarpUI();
+            
+            asteroids = []; enemies = []; bullets = []; enemyBullets = []; particles = [];
+            earthY = -height * 1.5;
+            earthRotation = 0;
+            
+            updateHealthUI();
+            scoreEl.innerText = "0";
+            uiLayer.classList.add('hidden');
+            controlsLayer.classList.remove('hidden');
+            warpBtn.style.display = "none";
+            slider.value = 50;
+            shipX = width/2;
+            
+            stars = [];
+            for(let i=0; i<100; i++) stars.push(createStar());
+
+            gameMode = 'PLAYING';
+            isPlaying = true;
+            requestAnimationFrame(gameLoop);
+        }
+
+        function retryRun() { if(attemptsLeft > 0) startRun(); else location.reload(); }
+
+        function gameLoop() {
+            if (!isPlaying) return;
+            ctx.clearRect(0, 0, width, height);
+            
+            if (isWarping) {
+                updateWarpState();
+                drawWarpEffects();
+            } else {
+                updateStars();
+            }
+            
+            if (gameMode === 'PLAYING') {
+                updatePlayer();
+                if (!isWarping) {
+                    updateAsteroids();
+                    updateEnemies();     
+                    updateEnemyBullets();
+                }
+                updateBullets();     
+                updateScoreAndDifficulty();
+            } else if (gameMode === 'LANDING') {
+                updateLanding();
+            }
+
+            updateParticles();
+            
+            if (!isWarping) drawStars();
+            if (gameMode === 'LANDING' || gameMode === 'VICTORY') drawEarth();
+            
+            drawAsteroids();
+            drawEnemies();       
+            drawEnemyBullets();  
+            drawBullets();       
+            drawParticles();
+            
+            if (gameMode !== 'GAMEOVER') drawPlayer();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function updateWarpUI() {
+            let pct = (killCount / 5) * 100;
+            if(pct > 100) pct = 100;
+            warpFill.style.width = pct + "%";
+            
+            if (killCount >= 5 && !isWarping) {
+                isWarpReady = true;
+                warpFill.style.background = "linear-gradient(90deg, #fff, #00ffff)";
+                warpBtn.style.display = "block";
+            } else {
+                isWarpReady = false;
+                warpFill.style.background = "linear-gradient(90deg, #0055ff, #00ffff)";
+                warpBtn.style.display = "none";
+            }
+        }
+
+        function activateWarp() {
+            isWarping = true;
+            isWarpReady = false;
+            warpBtn.style.display = "none";
+            killCount = 0; // Reset charge
+            updateWarpUI();
+            warpDistanceRemaining = 50; // Travel 50 LY
+            enemyBullets = [];
+        }
+
+        function updateWarpState() {
+            stars.forEach(s => {
+                s.y += 40; if(s.y > height) { s.y = 0; s.x = Math.random() * width; }
+            });
+            warpDistanceRemaining -= 0.5; 
+            score += 0.5; 
+            scoreEl.innerText = Math.floor(score);
+
+            asteroids.forEach(a => a.y += 30);
+            enemies.forEach(e => e.y += 30);
+
+            if (warpDistanceRemaining <= 0 || score >= 500) {
+                isWarping = false;
+                asteroids = asteroids.filter(a => a.y < height);
+                enemies = enemies.filter(e => e.y < height);
+            }
+        }
+
+        function drawWarpEffects() {
+            ctx.strokeStyle = "#00ffff"; ctx.lineWidth = 2;
+            stars.forEach(s => { ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x, s.y - 60); ctx.stroke(); });
+            ctx.save(); ctx.translate(player.x, player.y);
+            ctx.beginPath(); ctx.arc(0, 0, 50, 0, Math.PI*2);
+            ctx.strokeStyle = `rgba(0, 255, 255, ${Math.random() * 0.5 + 0.5})`; ctx.lineWidth = 3; ctx.stroke();
+            ctx.fillStyle = "rgba(0, 255, 255, 0.1)"; ctx.fill();
+            ctx.restore();
+        }
+
+        function updateScoreAndDifficulty() {
+            if(!isWarping) {
+                rawDistance++;
+                if (rawDistance % 10 === 0) {
+                    score++;
+                    scoreEl.innerText = Math.floor(score);
+                    let progress = Math.min(score / 500, 1.0);
+                    gameSpeed = 7 + (progress * 8); 
+                }
+            }
+            if (score >= 500) startLanding();
+        }
+
+        function updatePlayer() {
+            let targetX = shipX;
+            if (isUsingSlider) {
+                let val = parseInt(slider.value);
+                targetX = (val / 100) * width;
+                targetX = Math.max(30, Math.min(width - 30, targetX));
+                shipX += (targetX - shipX) * 0.2; 
+            } else {
+                targetX = (width / 2) + (tiltX * 8); 
+                targetX = Math.max(30, Math.min(width - 30, targetX));
+                shipX += (targetX - shipX) * 0.1;
+                slider.value = (shipX / width) * 100;
+            }
+            player.x = shipX;
+            if(player.cooldown > 0) player.cooldown--;
+            
+            if(enemies.length > 0 && player.cooldown <= 0) {
+                bullets.push({ x: player.x, y: player.y - 30, speed: 18, width: 4, height: 20 });
+                player.cooldown = 15; 
+            }
+        }
+
+        function updateEnemies() {
+            let progress = Math.min(score / 500, 1.0);
+            let spawnRate = (score > 30) ? 0.003 + (progress * 0.015) : 0;
+            
+            if(enemies.length < 4 && Math.random() < spawnRate) {
+                enemies.push({
+                    x: Math.random() * (width - 100) + 50,
+                    y: -80, width: 80, height: 50, hp: 2, flash: 0,
+                    xDir: (Math.random() - 0.5) * 1.5, shootTimer: Math.random() * 60
+                });
+            }
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let e = enemies[i];
+                e.y += gameSpeed * 0.5; 
+                e.x += e.xDir;
+                if(e.flash > 0) e.flash--;
+                if(e.x < 40 || e.x > width - 40) e.xDir *= -1;
+
+                e.shootTimer--;
+                if(e.shootTimer <= 0) {
+                    let bulletSpeed = 7;
+                    let shotType = Math.random();
+                    let vx = 0; let vy = bulletSpeed;
+
+                    if (shotType < 0.4) { vx = 0; vy = bulletSpeed; } 
+                    else if (shotType < 0.7) { vx = -bulletSpeed * 0.7; vy = bulletSpeed * 0.7; } 
+                    else { vx = bulletSpeed * 0.7; vy = bulletSpeed * 0.7; }
+                    
+                    enemyBullets.push({ x: e.x, y: e.y + 30, vx: vx, vy: vy });
+                    e.shootTimer = 80 + Math.random() * 60; 
+                }
+
+                if (Math.abs(e.x - player.x) < 60 && Math.abs(e.y - player.y) < 60 && !isWarping) {
+                    takeDamage(20); 
+                    createExplosion(e.x, e.y, '#00ff00', 15);
+                    enemies.splice(i, 1);
+                    continue;
+                }
+                if (e.y > height + 50) enemies.splice(i, 1);
+            }
+        }
+
+        function updateEnemyBullets() {
+            for (let i = enemyBullets.length - 1; i >= 0; i--) {
+                let eb = enemyBullets[i];
+                eb.x += eb.vx; eb.y += eb.vy;
+                
+                if(Math.abs(eb.x - player.x) < 20 && Math.abs(eb.y - player.y) < 20 && !isWarping) {
+                    takeDamage(8);
+                    createExplosion(player.x, player.y, '#ff0055', 5);
+                    enemyBullets.splice(i, 1);
+                    continue;
+                }
+                if(eb.y > height || eb.x < 0 || eb.x > width) enemyBullets.splice(i, 1);
+            }
+        }
+
+        function updateBullets() {
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                let b = bullets[i];
+                b.y -= b.speed;
+                let hit = false;
+                for(let j = enemies.length - 1; j >= 0; j--) {
+                    let e = enemies[j];
+                    if(Math.abs(b.x - e.x) < 50 && Math.abs(b.y - e.y) < 40) {
+                        e.hp--; e.flash = 5; 
+                        createExplosion(e.x, e.y + 30, '#00ffff', 5); 
+                        if(e.hp <= 0) {
+                            createExplosion(e.x, e.y, '#00ff00', 25); 
+                            enemies.splice(j, 1);
+                            killCount++; updateWarpUI();
+                        }
+                        hit = true; break;
+                    }
+                }
+                if (hit || b.y < -50) bullets.splice(i, 1);
+            }
+        }
+
+        function updateAsteroids() {
+            let progress = Math.min(score / 500, 1.0);
+            let spawnChance = 0.04 + (progress * 0.04); 
+
+            if (Math.random() < spawnChance) {
+                let extraSize = Math.random() * (progress * 30);
+                let size = Math.random() * 25 + 15 + extraSize;
+                let vertices = [];
+                for(let i=0; i<8; i++) vertices.push(Math.random() * 0.4 + 0.7);
+                
+                asteroids.push({
+                    x: Math.random() * width, y: -100, size: size,
+                    speed: gameSpeed + Math.random() * 3, 
+                    rot: Math.random() * Math.PI, rotSpeed: (Math.random()-0.5)*0.1,
+                    vertices: vertices, seed: Math.random()
+                });
+            }
+
+            for (let i = asteroids.length - 1; i >= 0; i--) {
+                let a = asteroids[i];
+                a.y += a.speed; a.rot += a.rotSpeed;
+                let dx = player.x - a.x; let dy = player.y - a.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                
+                if (dist < (player.width/1.6 + a.size/1.4) && !isWarping) {
+                    takeDamage(15);
+                    createExplosion(a.x, a.y, '#aaa', 8);
+                    asteroids.splice(i, 1);
+                } else if (a.y > height + 50) asteroids.splice(i, 1);
+            }
+        }
+
+        function takeDamage(amount) {
+            health -= amount; updateHealthUI();
+            damageOverlay.style.boxShadow = "inset 0 0 100px 50px rgba(255, 0, 0, 0.6)";
+            setTimeout(() => damageOverlay.style.boxShadow = "none", 100);
+            if (health <= 0) handleDeath();
+        }
+
+        function updateHealthUI() {
+            if(health < 0) health = 0;
+            healthFill.style.width = health + "%";
+            if(health > 50) healthFill.style.backgroundPosition = "100% 0"; 
+            else if (health > 25) healthFill.style.backgroundPosition = "50% 0"; 
+            else healthFill.style.backgroundPosition = "0% 0"; 
+        }
+
+        function handleDeath() {
+            isPlaying = false; attemptsLeft--; attemptsEl.innerText = attemptsLeft;
+            ctx.clearRect(0,0,width,height);
+            drawAsteroids(); drawEnemies(); drawStars();
+            for(let i=0; i<60; i++) {
+                ctx.beginPath(); ctx.arc(player.x+(Math.random()-0.5)*60, player.y+(Math.random()-0.5)*60, Math.random()*15, 0, Math.PI*2);
+                ctx.fillStyle = Math.random()>0.5 ? '#ff0055' : '#ffaa00'; ctx.fill();
+            }
+            setTimeout(showDeathMenu, 1200);
+        }
+
+        function showDeathMenu() {
+            uiLayer.classList.remove('hidden'); controlsLayer.classList.add('hidden');
+            warpBtn.style.display = "none";
+            const missionBox = document.querySelector('.mission-box');
+            if(missionBox) missionBox.style.display = 'none';
+
+            if (attemptsLeft > 0) {
+                uiTitle.innerHTML = "SHIP DESTROYED"; uiTitle.style.color = "#ff0055";
+                const msg = document.createElement('p');
+                msg.innerHTML = `BACKUP SHIPS: <span class="val-cyan">${attemptsLeft}</span><br>DISTANCE: ${Math.floor(score)} LY`;
+                msg.style.fontSize = "1.5rem";
+                uiLayer.appendChild(msg); 
+                uiBtn.innerText = "REDEPLOY"; uiBtn.onclick = retryRun; uiBtn.classList.remove('no-display');
+            } else {
+                uiTitle.innerHTML = "GAME OVER"; uiTitle.style.color = "#ff0055";
+                const msg = document.createElement('p');
+                msg.innerHTML = `EARTH LOST.<br>FINAL DISTANCE: ${Math.floor(score)} LY`;
+                msg.style.fontSize = "1.5rem";
+                uiLayer.appendChild(msg);
+                uiBtn.innerText = "RESET"; uiBtn.onclick = () => location.reload(); uiBtn.classList.remove('no-display');
+            }
+        }
+
+        function startLanding() { gameMode = 'LANDING'; asteroids = []; enemies = []; enemyBullets = []; controlsLayer.classList.add('hidden'); warpBtn.style.display = "none"; }
+        function updateLanding() {
+            let targetY = height / 2;
+            earthY += (targetY - earthY) * 0.02;
+            player.x += (width/2 - player.x) * 0.05;
+            player.y += (height/2 - player.y) * 0.05;
+            if(player.width > 0) { player.width *= 0.985; player.height *= 0.985; }
+            earthRotation += 0.002; 
+            if (Math.abs(earthY - targetY) < 5) victory();
+        }
+
+        function victory() {
+            isPlaying = false; gameMode = 'VICTORY';
+            finalScreen.style.opacity = 1;
+            finalScreen.style.pointerEvents = 'auto';
+
+            setTimeout(() => {
+                const fbBtn = document.getElementById('feedback-trigger-btn');
+                if(fbBtn) fbBtn.classList.add('visible');
+            }, 10000); 
+        }
+
+        function drawEnemies() {
+            enemies.forEach(e => {
+                ctx.save(); ctx.translate(e.x, e.y);
+                if(e.flash > 0) {
+                    ctx.fillStyle = "#ffffff";
+                    ctx.beginPath(); ctx.ellipse(0, 0, 40, 20, 0, 0, Math.PI*2); ctx.fill();
+                } else {
+                    ctx.fillStyle = "#222"; ctx.beginPath(); ctx.ellipse(0, 5, 40, 20, 0, 0, Math.PI*2); ctx.fill();
+                    let hullGrad = ctx.createLinearGradient(-40, 0, 40, 0); hullGrad.addColorStop(0, '#333'); hullGrad.addColorStop(0.5, '#888'); hullGrad.addColorStop(1, '#333');
+                    ctx.fillStyle = hullGrad; ctx.beginPath(); ctx.ellipse(0, 0, 40, 15, 0, 0, Math.PI*2); ctx.fill();
+                    let glassGrad = ctx.createRadialGradient(-10, -10, 2, 0, -5, 20); glassGrad.addColorStop(0, '#adff2f'); glassGrad.addColorStop(1, '#006400');
+                    ctx.fillStyle = glassGrad; ctx.beginPath(); ctx.arc(0, -5, 15, Math.PI, 0); ctx.fill();
+                    let time = Date.now() / 200; ctx.fillStyle = "#ff0055";
+                    for(let i=0; i<3; i++) { let lx = Math.cos(time + i*2) * 30; let ly = Math.sin(time + i*2) * 8; if(ly > 0) { ctx.beginPath(); ctx.arc(lx, ly+2, 3, 0, Math.PI*2); ctx.fill(); }}
+                }
+                ctx.restore();
+            });
+        }
+
+        function drawBullets() {
+            ctx.fillStyle = '#00ffff'; ctx.shadowBlur = 10; ctx.shadowColor = '#00ffff';
+            bullets.forEach(b => { ctx.fillRect(b.x - 2, b.y, b.width, b.height); });
+            ctx.shadowBlur = 0;
+        }
+
+        function drawEnemyBullets() {
+            ctx.fillStyle = '#ff0055'; ctx.shadowBlur = 10; ctx.shadowColor = '#ff0055';
+            enemyBullets.forEach(b => { ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, Math.PI*2); ctx.fill(); });
+            ctx.shadowBlur = 0;
+        }
+
+        function drawAsteroids() {
+            asteroids.forEach(a => {
+                ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.rot);
+                ctx.beginPath();
+                for(let i=0; i<a.vertices.length; i++) {
+                    let angle = (i/a.vertices.length)*Math.PI*2; let r = a.size * a.vertices[i];
+                    i===0 ? ctx.moveTo(Math.cos(angle)*r, Math.sin(angle)*r) : ctx.lineTo(Math.cos(angle)*r, Math.sin(angle)*r);
+                }
+                ctx.closePath(); ctx.clip();
+                let grad = ctx.createLinearGradient(-a.size, -a.size, a.size, a.size); grad.addColorStop(0, '#999'); grad.addColorStop(1, '#111');
+                ctx.fillStyle = grad; ctx.fill(); ctx.restore();
+            });
+        }
+
+        function drawPlayer() {
+            ctx.save(); ctx.translate(player.x, player.y);
+            let tilt = (shipX - width/2) / width; ctx.rotate(tilt * 0.6);
+            let s = player.width / 40; ctx.scale(s, s);
+            let flick = Math.random() * 25;
+            let fire = ctx.createLinearGradient(0, 20, 0, 50+flick); fire.addColorStop(0, 'cyan'); fire.addColorStop(1, 'transparent');
+            ctx.fillStyle = fire; ctx.beginPath(); ctx.moveTo(-8,20); ctx.lineTo(8,20); ctx.lineTo(0,50+flick); ctx.fill();
+            let body = ctx.createLinearGradient(-20,0,20,0); body.addColorStop(0,'#222'); body.addColorStop(0.5,'#888'); body.addColorStop(1,'#222');
+            ctx.fillStyle = body; ctx.beginPath(); ctx.moveTo(0,-30); ctx.lineTo(-25,25); ctx.lineTo(0,15); ctx.lineTo(25,25); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = 'cyan'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawEarth() {
+            if (!earthImage.complete || earthImage.naturalWidth === 0) return;
+            ctx.save();
+            ctx.translate(width / 2, earthY);
+            let targetDiameter = Math.min(width * 0.9, 900); 
+            let radius = targetDiameter / 2;
+
+            // --- 1. ATMOSPHERE GLOW (Dimmed by 50%) ---
+            let glow = ctx.createRadialGradient(0, 0, radius * 0.9, 0, 0, radius * 1.25);
+            // Opacities reduced from 0.2/0.6 to 0.1/0.3
+            glow.addColorStop(0, 'rgba(100, 180, 255, 0.1)'); 
+            glow.addColorStop(0.5, 'rgba(130, 210, 255, 0.3)'); 
+            glow.addColorStop(1, 'transparent');
+            ctx.fillStyle = glow;
+            ctx.beginPath(); ctx.arc(0, 0, radius * 1.4, 0, Math.PI * 2); ctx.fill();
+
+            // --- 2. DRAW EARTH IMAGE (With 50% Brightness Filter) ---
+            ctx.save();
+            ctx.rotate(earthRotation);
+            // THIS IS THE KEY CHANGE: It cuts the image brightness in half before drawing
+            ctx.filter = 'brightness(0.5) contrast(1.1)'; 
+            ctx.drawImage(earthImage, -radius, -radius, targetDiameter, targetDiameter);
+            ctx.restore();
+
+            // --- 3. SUNLIGHT HIGHLIGHT (Dimmed by 50%) ---
+            let highlight = ctx.createRadialGradient(-radius*0.4, -radius*0.4, 0, -radius*0.3, -radius*0.3, radius);
+            // Opacity reduced from 0.3 to 0.15
+            highlight.addColorStop(0, 'rgba(255, 255, 230, 0.15)'); 
+            highlight.addColorStop(0.4, 'rgba(255, 255, 255, 0.05)');
+            highlight.addColorStop(1, 'transparent');
+            ctx.fillStyle = highlight;
+            ctx.beginPath(); ctx.arc(0, 0, radius * 0.98, 0, Math.PI*2); ctx.fill();
+
+            // --- 4. SHADOW OVERLAY (Made Darker again) ---
+            // We pull the shadow closer to center and make the dark edge darker (0.85 opacity)
+            let shadow = ctx.createRadialGradient(radius*0.2, radius*0.2, radius * 0.6, 0, 0, radius*1.05);
+            shadow.addColorStop(0, 'transparent');
+            shadow.addColorStop(0.6, 'rgba(0,0,0,0.5)'); 
+            shadow.addColorStop(1, 'rgba(0,0,0,0.85)'); 
+            
+            ctx.fillStyle = shadow;
+            ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI*2); ctx.fill();
+            
+            ctx.restore();
+        }
+
+        function createStar() { return { x: Math.random()*width, y: Math.random()*height, size: Math.random()*2, speed: Math.random()*4+1, alpha: Math.random() }; }
+        function updateStars() { stars.forEach(s => { s.y += s.speed; if(s.y > height) { s.y = 0; s.x = Math.random() * width; } }); }
+        function drawStars() { ctx.fillStyle = "#fff"; stars.forEach(s => { ctx.globalAlpha = s.alpha; ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI*2); ctx.fill(); }); ctx.globalAlpha = 1; }
+        
+        function createExplosion(x, y, c, n) { for(let i=0; i<n; i++) particles.push({ x: x, y: y, vx: (Math.random()-0.5)*12, vy: (Math.random()-0.5)*12, life: 1, color: c, size: Math.random()*4 }); }
+        function updateParticles() { for(let i=particles.length-1; i>=0; i--) { let p = particles[i]; p.x += p.vx; p.y += p.vy; p.life -= 0.05; if(p.life <= 0) particles.splice(i,1); } }
+        function drawParticles() { particles.forEach(p => { ctx.globalAlpha = p.life; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill(); }); ctx.globalAlpha = 1; }
+
+        // ==========================================
+        // 3. FEEDBACK SYSTEM LOGIC
+        // ==========================================
+        
+        const fbTrigger = document.getElementById('feedback-trigger-btn');
+        const fbModal = document.getElementById('feedback-modal');
+        const starContainer = document.getElementById('star-container');
+        const starsUi = document.querySelectorAll('.cyber-star');
+        const ratingLabel = document.getElementById('rating-label');
+        const fbInput = document.getElementById('fb-text');
+
+        let userRating = 0;
+        
+        const ratingTexts = [
+            "WAITING FOR INPUT...",
+            "Very Bad (1/5)",
+            "Could Be better (2/5)",
+            "Neutral (3/5)",
+            "Great (4/5)",
+            "MAXIMUM OVERDRIVE (5/5)"
+        ];
+
+        if(fbTrigger) {
+            fbTrigger.addEventListener('click', () => {
+                fbModal.classList.add('active');
+            });
+        }
+
+        function closeFeedbackModal() {
+            if(fbModal) fbModal.classList.remove('active');
+        }
+
+        if(starsUi.length > 0) {
+            starsUi.forEach(star => {
+                star.addEventListener('mouseenter', function() {
+                    const val = parseInt(this.getAttribute('data-value'));
+                    highlightStars(val, 'hovered');
+                });
+
+                star.addEventListener('click', function() {
+                    userRating = parseInt(this.getAttribute('data-value'));
+                    starContainer.setAttribute('data-rating', userRating);
+                    ratingLabel.innerText = ratingTexts[userRating];
+                    ratingLabel.style.color = getRatingColor(userRating);
+                    highlightStars(userRating, 'active');
+                });
+            });
+
+            starContainer.addEventListener('mouseleave', () => {
+                starsUi.forEach(s => s.classList.remove('hovered'));
+                if (userRating > 0) highlightStars(userRating, 'active');
+                else ratingLabel.innerText = ratingTexts[0];
+            });
+        }
+
+        function highlightStars(count, className) {
+            starsUi.forEach(s => {
+                s.classList.remove('hovered'); 
+                if (className === 'active') s.classList.remove('active');
+                if (parseInt(s.getAttribute('data-value')) <= count) {
+                    s.classList.add(className);
+                }
+            });
+        }
+
+        function getRatingColor(r) {
+            if(r <= 2) return '#ff0055'; 
+            if(r === 3) return '#ffaa00'; 
+            return '#00ffff'; 
+        }
+
+        // ==========================================
+        // 4. SAVE TO FIREBASE FUNCTION
+        // ==========================================
+        async function submitUserFeedback(userId, feedbackData) {
+        try {
+            const userRef = db.collection('users').doc(userId);
+            const dataToUpdate = {
+                feedbackRating: feedbackData.rating,
+                feedbackComment: feedbackData.comment,
+                feedbackDate: new Date().toISOString(), 
+            };
+            await userRef.set(dataToUpdate, { merge: true });
+            console.log(`Success: Feedback mapped to user ID: ${userId}`);
+            return { success: true };
+        } catch (error) {
+            console.error("Error updating user document:", error);
+            return { success: false, error: error.message };
+        }
+        }
+
+        async function saveFeedback() {
+            const comment = document.getElementById('fb-text').value;
+            // Assuming we get the user ID from localStorage or auth context
+            let userId = localStorage.getItem('teamDocId');
+            
+            // Fallback for demo purposes if no ID found
+            if (!userId) {
+                userId = "GUEST_USER_" + Date.now();
+                console.warn("No user ID found, using guest ID:", userId);
+            }
+
+            if (userRating === 0) {
+                alert("Please select a rating first.");
+                return;
+            }
+
+            const feedbackData = {
+                rating: userRating,
+                comment: comment
+            };
+
+            const submitBtn = document.querySelector('.fb-submit');
+            const originalText = submitBtn.innerText;
+            submitBtn.innerText = "TRANSMITTING...";
+            submitBtn.disabled = true;
+
+            const result = await submitUserFeedback(userId, feedbackData);
+
+            if (result.success) {
+                alert("Feedback transmission successful.");
+                closeFeedbackModal();
+            } else {
+                alert("Transmission failed. Please retry.");
+                submitBtn.innerText = originalText;
+                submitBtn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
